@@ -34,12 +34,14 @@
       "type": "progress",
       "label": "Weekly",
       "scope": "overview",
-      "period": "weekly"
+      "period": "weekly",
+      "primaryOrder": 2
     },
     {
       "type": "progress",
       "label": "Monthly",
-      "scope": "detail"
+      "scope": "overview",
+      "primaryOrder": 3
     }
   ]
 }
