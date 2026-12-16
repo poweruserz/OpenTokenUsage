@@ -73,7 +73,7 @@ export function useTaskbarStrip(args: {
   const showingRef = useRef(false)
   // A followed card shows its time to reset: draw again every minute while one does.
   const now = useNowTicker({
-    enabled: enabled && (focus !== null || Object.values(style.lineModes).includes("daily")),
+    enabled: enabled && (focus !== null || Object.values(style.lineModes).some((mode) => mode === "daily" || mode === "sessionDaily")),
     intervalMs: 60_000,
     pauseWhenHidden: false,
   })

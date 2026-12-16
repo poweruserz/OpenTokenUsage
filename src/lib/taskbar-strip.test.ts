@@ -119,6 +119,18 @@ describe("buildTaskbarStripItems", () => {
     expect(build({ lineModes: { claude: "daily" } })[0].lines[0].text).toBe("--")
   })
 
+  it("places the session above Today and optionally labels each value", () => {
+    const patch = { lineModes: { claude: "sessionDaily", codex: "sessionDaily" } } as const
+    expect(build(patch)[0].lines.map((line) => line.text)).toEqual(["58%", "--"])
+    const [claude, codex] = build({ ...patch, showLineLabels: true, showPercentSign: false })
+    expect(claude.lines.map((line) => line.text)).toEqual(["5H 58", "T --"])
+    expect(codex.lines.map((line) => line.text)).toEqual(["T --"])
+    expect(build({ showLineLabels: true })[0].lines.map((line) => line.text)).toEqual(["5H 58%", "W 12%"])
+    expect(normalizeTaskbarStripStyle({ ...patch, showLineLabels: true })).toMatchObject({
+      ...patch, showLineLabels: true,
+    })
+  })
+
   it("shows session, weekly or both per provider, and can drop the % sign", () => {
     const texts = (patch: Partial<TaskbarStripStyle>) => build({ colorMode: "off", ...patch })[0]!.lines.map((line) => line.text)
     expect(texts({ lineModes: { claude: "session" } })).toEqual(["58%"])

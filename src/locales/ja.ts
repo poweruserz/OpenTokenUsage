@@ -569,6 +569,8 @@ export const ja: Messages = {
   "settings.claudeCode.other": "Claude Code ではすでに独自のステータスラインが動いています。変更しないため、この設定はオフのままです。",
   "settings.claudeCode.unreadable": "Claude の settings.json を JSON として読み取れなかったため、変更していません。",
   "settings.strip.lineMode": "{name} に表示する値",
+  "settings.strip.sessionDaily": "5h + 今日",
+  "settings.strip.showLineLabels": "ラベルを表示 (5H, W, T)",
   "settings.strip.lineBoth": "両方",
   "settings.strip.colorMode": "使用量で色分け",
   "settings.strip.colorHeat": "ヒート（黄 → 橙 → 赤）",

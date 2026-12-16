@@ -877,8 +877,8 @@ export const TASKBAR_STRIP_FONTS = [
 export type TaskbarStripFont = (typeof TASKBAR_STRIP_FONTS)[number]["id"];
 
 /** Which values a provider shows in the strip. */
-export type TaskbarStripLineMode = "both" | "session" | "weekly" | "daily";
-const STRIP_LINE_MODES: TaskbarStripLineMode[] = ["both", "session", "weekly", "daily"];
+export type TaskbarStripLineMode = "both" | "session" | "weekly" | "daily" | "sessionDaily";
+const STRIP_LINE_MODES: TaskbarStripLineMode[] = ["both", "session", "weekly", "daily", "sessionDaily"];
 
 /**
  * How numbers are colored by the share of the limit used: a preset scale from 1 to 100 %, the
@@ -922,6 +922,7 @@ export type TaskbarStripStyle = {
   criticalColor: string;
   /** Per provider id; missing = "both" (session on top, weekly below). */
   lineModes: Record<string, TaskbarStripLineMode>;
+  showLineLabels: boolean;
   showPercentSign: boolean;
   monitors: TaskbarStripMonitors;
   /** The focused window's AI tool (`foreground.rs`) goes first. */
@@ -950,6 +951,7 @@ export const DEFAULT_TASKBAR_STRIP_STYLE: TaskbarStripStyle = {
   warnColor: "#F5A524",
   criticalColor: "#F04438",
   lineModes: {},
+  showLineLabels: false,
   showPercentSign: true,
   monitors: "primary",
   followActive: false,
@@ -1020,6 +1022,7 @@ export function normalizeTaskbarStripStyle(value: unknown): TaskbarStripStyle {
         (entry): entry is [string, TaskbarStripLineMode] => STRIP_LINE_MODES.includes(entry[1] as TaskbarStripLineMode)
       )
     ),
+    showLineLabels: raw.showLineLabels === true,
     showPercentSign: typeof raw.showPercentSign === "boolean" ? raw.showPercentSign : d.showPercentSign,
     monitors: normalizeStripMonitors(raw.monitors),
     followActive: raw.followActive === true,

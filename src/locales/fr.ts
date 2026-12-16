@@ -569,6 +569,8 @@ export const fr: Messages = {
   "settings.claudeCode.other": "Claude Code exécute déjà une ligne d'état à vous. Elle reste telle quelle, donc cette option reste désactivée.",
   "settings.claudeCode.unreadable": "Le settings.json de Claude n'a pas pu être lu comme du JSON, il n'a donc pas été modifié.",
   "settings.strip.lineMode": "Valeurs affichées pour {name}",
+  "settings.strip.sessionDaily": "5h + Auj.",
+  "settings.strip.showLineLabels": "Afficher les libellés (5H, W, T)",
   "settings.strip.lineBoth": "Les deux",
   "settings.strip.colorMode": "Colorer selon l'utilisation",
   "settings.strip.colorHeat": "Chaleur (jaune → orange → rouge)",

@@ -238,36 +238,50 @@ export function buildTaskbarStripItems(args: {
     const weekly = weeklyById.get(primary.id)
     const hasWeekly = weekly?.weekly === true && weekly.label !== primary.label
     // Followed, and Settings wants it in detail (else it only goes first).
-    const focused = primary.id === args.focusId && style.followDetail
-    const mode = focused ? "both" : (style.lineModes[primary.id] ?? "both")
-    if (mode === "daily") {
+    const selected = style.lineModes[primary.id] ?? "both"
+    const daily = selected === "daily" || selected === "sessionDaily"
+    const focused = !daily && primary.id === args.focusId && style.followDetail
+    const mode = focused ? "both" : selected
+    const tagged = (line: TaskbarStripLine, tag: string): TaskbarStripLine =>
+      style.showLineLabels && tag && !focused
+        ? { ...line, value: line.text, text: tag + " " + line.text }
+        : line
+    const usageLine = (bar: TrayPrimaryBar) => {
+      const isWeekly = bar.weekly || (weekly?.weekly && bar.label === weekly.label)
+      const tag = isWeekly ? "W" : bar.label === "Session" ? "5H" : ""
+      return tagged({
+        text: focused ? detailText(primary.id, bar) : text(bar),
+        ...(focused ? { value: text(bar) } : {}),
+        color: lineColor(bar, base, style, displayMode, onLightTaskbar),
+        used: typeof bar.fraction === "number" ? (displayMode === "left" ? 1 - bar.fraction : bar.fraction) : undefined,
+        fill: bar.fraction,
+        label: bar.label,
+      }, tag)
+    }
+    if (daily) {
       const metric = pluginStates[primary.id]?.data?.lines.find(
         (line) => line.type === "progress" && weekly?.weekly && line.label === weekly.label
       )
       const left = dailyBudgetLeft(metric, nowMs)
-      if (left === undefined) return [{ text: "--", label: "Today", color: base }]
-
-      // Keep the number in weekly points. A full bar represents one day's allowance.
-      const fill = Math.min(1, left * 7)
-      const percent = (left * 100).toFixed(1)
-      return [{
-        label: "Today",
-        text: style.showPercentSign ? percent + "%" : percent,
-        fill,
-        used: 1 - fill,
-        color: lineColor({ id: primary.id, fraction: fill }, base, style, "left", onLightTaskbar),
-      }]
+      const lines = selected === "sessionDaily" && primary.label === "Session" ? [usageLine(primary)] : []
+      let today: TaskbarStripLine = { text: "--", label: "Today", color: base }
+      if (left !== undefined) {
+        // Keep the number in weekly points. A full bar represents one day's allowance.
+        const fill = Math.min(1, left * 7)
+        const percent = (left * 100).toFixed(1)
+        today = {
+          label: "Today",
+          text: style.showPercentSign ? percent + "%" : percent,
+          fill,
+          used: 1 - fill,
+          color: lineColor({ id: primary.id, fraction: fill }, base, style, "left", onLightTaskbar),
+        }
+      }
+      return [...lines, tagged(today, "T")]
     }
-    // A provider with one line shows it whatever the mode (e.g. a weekly-only plan).
-    const bars = !hasWeekly ? [primary] : mode === "session" ? [primary] : mode === "weekly" ? [weekly] : [primary, weekly]
-    return bars.map((bar) => ({
-      text: focused ? detailText(primary.id, bar) : text(bar),
-      ...(focused ? { value: text(bar) } : {}),
-      color: lineColor(bar, base, style, displayMode, onLightTaskbar),
-      used: typeof bar?.fraction === "number" ? (displayMode === "left" ? 1 - bar.fraction : bar.fraction) : undefined,
-      fill: bar?.fraction,
-      label: bar?.label,
-    }))
+    if (!hasWeekly || mode === "session") return [usageLine(primary)]
+    if (mode === "weekly") return [usageLine(weekly)]
+    return [usageLine(primary), usageLine(weekly)]
   }
   // No share used to color by: a text value keeps the text color.
   const textLines = (meta: PluginMeta) => {

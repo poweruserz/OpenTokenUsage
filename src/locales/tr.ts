@@ -569,6 +569,8 @@ export const tr: Messages = {
   "settings.claudeCode.other": "Claude Code zaten size ait bir durum satırı çalıştırıyor. Ona dokunulmaz, bu yüzden bu ayar kapalı kalır.",
   "settings.claudeCode.unreadable": "Claude'un settings.json dosyası JSON olarak okunamadı, bu yüzden değiştirilmedi.",
   "settings.strip.lineMode": "{name} için gösterilen değerler",
+  "settings.strip.sessionDaily": "5h + Bugün",
+  "settings.strip.showLineLabels": "Etiketleri göster (5H, W, T)",
   "settings.strip.lineBoth": "İkisi",
   "settings.strip.colorMode": "Kullanıma göre renklendir",
   "settings.strip.colorHeat": "Isı (sarı → turuncu → kırmızı)",

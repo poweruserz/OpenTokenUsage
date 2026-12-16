@@ -569,6 +569,8 @@ export const en = {
   "settings.claudeCode.other": "Claude Code already runs a status line of yours. It's left as it is, so this stays off.",
   "settings.claudeCode.unreadable": "Claude's settings.json couldn't be read as JSON, so it wasn't changed.",
   "settings.strip.lineMode": "Values shown for {name}",
+  "settings.strip.sessionDaily": "5h + Today",
+  "settings.strip.showLineLabels": "Show labels (5H, W, T)",
   "settings.strip.lineBoth": "Both",
   "settings.strip.colorMode": "Color by usage",
   "settings.strip.colorHeat": "Heat (yellow → orange → red)",

@@ -569,6 +569,8 @@ export const ptBR: Messages = {
   "settings.claudeCode.other": "O Claude Code já executa uma linha de status sua. Ela fica como está, então esta opção continua desativada.",
   "settings.claudeCode.unreadable": "Não foi possível ler o settings.json do Claude como JSON, então ele não foi alterado.",
   "settings.strip.lineMode": "Valores mostrados para {name}",
+  "settings.strip.sessionDaily": "5h + Hoje",
+  "settings.strip.showLineLabels": "Mostrar rótulos (5H, W, T)",
   "settings.strip.lineBoth": "Ambos",
   "settings.strip.colorMode": "Colorir pelo uso",
   "settings.strip.colorHeat": "Calor (amarelo → laranja → vermelho)",

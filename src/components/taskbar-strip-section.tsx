@@ -46,6 +46,7 @@ const LINE_MODE_LABELS = {
   session: "label.Session",
   weekly: "label.Weekly",
   daily: "label.Today",
+  sessionDaily: "settings.strip.sessionDaily",
 } as const
 
 const COLOR_MODE_LABELS = {
@@ -151,7 +152,7 @@ function StripProviderRow({
           className="fluent-control h-6 w-24 py-0 text-xs"
         >
           {(Object.keys(LINE_MODE_LABELS) as TaskbarStripLineMode[])
-            .filter((mode) => mode !== "daily" || hasWeekly)
+            .filter((mode) => hasWeekly || (mode !== "daily" && mode !== "sessionDaily"))
             .map((mode) => (
               <option key={mode} value={mode}>
                 {t(LINE_MODE_LABELS[mode])}
@@ -591,6 +592,9 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <CheckRow checked={style.bold} onChange={(bold) => update({ bold })}>
                 {t("settings.strip.bold")}
+              </CheckRow>
+              <CheckRow checked={style.showLineLabels} onChange={(showLineLabels) => update({ showLineLabels })}>
+                {t("settings.strip.showLineLabels")}
               </CheckRow>
               <CheckRow checked={style.showPercentSign} onChange={(showPercentSign) => update({ showPercentSign })}>
                 {t("settings.strip.showPercentSign")}

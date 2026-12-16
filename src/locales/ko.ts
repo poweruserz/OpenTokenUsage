@@ -569,6 +569,8 @@ export const ko: Messages = {
   "settings.claudeCode.other": "Claude Code에서 이미 사용자의 상태 표시줄을 실행 중입니다. 그대로 두므로 이 옵션은 꺼진 상태로 유지됩니다.",
   "settings.claudeCode.unreadable": "Claude의 settings.json을 JSON으로 읽을 수 없어 변경하지 않았습니다.",
   "settings.strip.lineMode": "{name}에 표시할 값",
+  "settings.strip.sessionDaily": "5h + 오늘",
+  "settings.strip.showLineLabels": "라벨 표시 (5H, W, T)",
   "settings.strip.lineBoth": "둘 다",
   "settings.strip.colorMode": "사용량에 따라 색 지정",
   "settings.strip.colorHeat": "히트(노랑 → 주황 → 빨강)",
