@@ -37,6 +37,7 @@ import { colorOnScale, stripPluginSettings, stripTextLabel } from "@/lib/taskbar
 import { cn } from "@/lib/utils"
 import { useAppPluginStore } from "@/stores/app-plugin-store"
 import { useAppPreferencesStore } from "@/stores/app-preferences-store"
+import { DailyBudgetSettings } from "@/components/daily-budget-settings"
 import { StripPlacement } from "@/components/strip-placement"
 
 const FONT_SIZES = [10, 11, 12, 13, 14, 15]
@@ -45,6 +46,8 @@ const LINE_MODE_LABELS = {
   both: "settings.strip.lineBoth",
   session: "label.Session",
   weekly: "label.Weekly",
+  daily: "label.Today",
+  sessionDaily: "settings.strip.sessionDaily",
 } as const
 
 const COLOR_MODE_LABELS = {
@@ -111,6 +114,7 @@ function StripProviderRow({
   checked,
   disabled,
   lineMode,
+  hasWeekly,
   onToggle,
   onLineModeChange,
 }: {
@@ -119,6 +123,7 @@ function StripProviderRow({
   checked: boolean
   disabled: boolean
   /** Absent for a provider that shows a text value: it has no session or weekly line to pick. */
+  hasWeekly: boolean
   lineMode?: TaskbarStripLineMode
   onToggle: (id: string) => void
   onLineModeChange: (id: string, mode: TaskbarStripLineMode) => void
@@ -145,13 +150,15 @@ function StripProviderRow({
           value={lineMode}
           aria-label={t("settings.strip.lineMode", { name })}
           onChange={(e) => onLineModeChange(id, e.target.value as TaskbarStripLineMode)}
-          className="fluent-control h-6 w-24 py-0 text-xs"
+          className="fluent-control h-6 w-32 py-0 text-xs"
         >
-          {(Object.keys(LINE_MODE_LABELS) as TaskbarStripLineMode[]).map((mode) => (
-            <option key={mode} value={mode}>
-              {t(LINE_MODE_LABELS[mode])}
-            </option>
-          ))}
+          {(Object.keys(LINE_MODE_LABELS) as TaskbarStripLineMode[])
+            .filter((mode) => hasWeekly || (mode !== "daily" && mode !== "sessionDaily"))
+            .map((mode) => (
+              <option key={mode} value={mode}>
+                {t(LINE_MODE_LABELS[mode])}
+              </option>
+            ))}
         </select>
       )}
       <Checkbox
@@ -515,6 +522,7 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
                       name={nameOf(id)}
                       checked={shown.includes(id)}
                       disabled={full && !shown.includes(id)}
+                      hasWeekly={pluginsMeta.some((meta) => meta.id === id && meta.weeklyCandidate)}
                       lineMode={textOnly(id) ? undefined : (style.lineModes[id] ?? "both")}
                       onToggle={toggleProvider}
                       onLineModeChange={(provider, mode) => update({ lineModes: { ...style.lineModes, [provider]: mode } })}
@@ -524,6 +532,10 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
               </DndContext>
               <p className="mt-1 text-xs text-muted-foreground">{t("settings.strip.providersHint")}</p>
             </div>
+
+            {shown.some((id) => ["daily", "sessionDaily"].includes(style.lineModes[id])) && (
+              <DailyBudgetSettings shares={style.dailyShares} onChange={(dailyShares) => update({ dailyShares })} />
+            )}
 
             <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
               <Checkbox
@@ -585,6 +597,9 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <CheckRow checked={style.bold} onChange={(bold) => update({ bold })}>
                 {t("settings.strip.bold")}
+              </CheckRow>
+              <CheckRow checked={style.showLineLabels} onChange={(showLineLabels) => update({ showLineLabels })}>
+                {t("settings.strip.showLineLabels")}
               </CheckRow>
               <CheckRow checked={style.showPercentSign} onChange={(showPercentSign) => update({ showPercentSign })}>
                 {t("settings.strip.showPercentSign")}
