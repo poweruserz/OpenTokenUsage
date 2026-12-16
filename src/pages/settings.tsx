@@ -41,6 +41,7 @@ import { GlobalShortcutSection } from "@/components/global-shortcut-section";
 import { PrivacySection } from "@/components/privacy-section";
 import { GlassToggle } from "@/components/glass-toggle";
 import { ProxySection } from "@/components/proxy-section";
+import { TrayClockToggle } from "@/components/tray-clock-toggle";
 import { TaskbarStripSection } from "@/components/taskbar-strip-section";
 import { SegmentedControl, SettingsSection } from "@/components/settings-section";
 import { audioFileToWav, CUSTOM_SOUND_MAX_MB, CUSTOM_SOUND_MAX_SECONDS, SoundFileTooLargeError } from "@/lib/alert-sound";
@@ -1214,6 +1215,7 @@ export function SettingsPage({
               <TrayIconStylePreview style={option.value} traySettingsPreview={traySettingsPreview} />
             )}
           />
+          {menubarIconStyle === "icon" && <TrayClockToggle />}
           {menubarIconStyle !== "icon" && (
             <div className="flex gap-2 mt-2">
               {!isPerProviderTrayStyle(menubarIconStyle) && (
