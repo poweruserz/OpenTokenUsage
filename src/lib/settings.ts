@@ -877,8 +877,8 @@ export const TASKBAR_STRIP_FONTS = [
 export type TaskbarStripFont = (typeof TASKBAR_STRIP_FONTS)[number]["id"];
 
 /** Which values a provider shows in the strip. */
-export type TaskbarStripLineMode = "both" | "session" | "weekly";
-const STRIP_LINE_MODES: TaskbarStripLineMode[] = ["both", "session", "weekly"];
+export type TaskbarStripLineMode = "both" | "session" | "weekly" | "daily";
+const STRIP_LINE_MODES: TaskbarStripLineMode[] = ["both", "session", "weekly", "daily"];
 
 /**
  * How numbers are colored by the share of the limit used: a preset scale from 1 to 100 %, the

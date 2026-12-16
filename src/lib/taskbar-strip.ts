@@ -13,6 +13,7 @@ import { formatCompactDuration } from "@/lib/pace-tooltip"
 import { formatTrayPercentText } from "@/lib/tray-tooltip"
 import { escapeXmlText } from "@/lib/tray-bars-icon"
 import { readableBrandColor } from "@/lib/tray-provider-icons"
+import { dailyBudgetLeft } from "@/lib/daily-budget"
 import { isWslId } from "@/lib/accounts"
 
 /**
@@ -239,6 +240,24 @@ export function buildTaskbarStripItems(args: {
     // Followed, and Settings wants it in detail (else it only goes first).
     const focused = primary.id === args.focusId && style.followDetail
     const mode = focused ? "both" : (style.lineModes[primary.id] ?? "both")
+    if (mode === "daily") {
+      const metric = pluginStates[primary.id]?.data?.lines.find(
+        (line) => line.type === "progress" && weekly?.weekly && line.label === weekly.label
+      )
+      const left = dailyBudgetLeft(metric, nowMs)
+      if (left === undefined) return [{ text: "--", label: "Today", color: base }]
+
+      // Keep the number in weekly points. A full bar represents one day's allowance.
+      const fill = Math.min(1, left * 7)
+      const percent = (left * 100).toFixed(1)
+      return [{
+        label: "Today",
+        text: style.showPercentSign ? percent + "%" : percent,
+        fill,
+        used: 1 - fill,
+        color: lineColor({ id: primary.id, fraction: fill }, base, style, "left", onLightTaskbar),
+      }]
+    }
     // A provider with one line shows it whatever the mode (e.g. a weekly-only plan).
     const bars = !hasWeekly ? [primary] : mode === "session" ? [primary] : mode === "weekly" ? [weekly] : [primary, weekly]
     return bars.map((bar) => ({
@@ -297,9 +316,7 @@ export function makeTaskbarStripSvg(args: {
   const fontCss = fontCssOf(style)
   const weight = style.bold ? 600 : 400
   const logo = px(LOGO)
-  const bar = bars ? px(BAR) : 0
-  const barGap = bars ? px(BAR_GAP) : 0
-  const lineHeight = fontSize * 1.2 + bar + barGap
+  const lineHeight = fontSize * 1.2 + (bars ? px(BAR) + px(BAR_GAP) : 0)
   const mostLines = Math.max(1, ...items.map((item) => item.lines.length))
   // The taskbar's height; widgets grow when their bars need the room.
   const rowHeight = bars ? Math.max(px(HEIGHT), Math.ceil(mostLines * lineHeight) + px(4)) : px(HEIGHT)
@@ -325,6 +342,10 @@ export function makeTaskbarStripSvg(args: {
     const textWidth = Math.ceil(
       Math.max(0, ...item.lines.map((line) => measure(line.text.replace(/\d/g, "0"), fontSize, fontCss, weight)))
     )
+    // Widgets have an explicit toggle. On the taskbar only Today gets a bar.
+    const showBar = args.bars ?? (style.lineModes[item.id] === "daily" && item.lines[0]?.label === "Today")
+    const bar = showBar ? px(BAR) : 0
+    const barGap = showBar ? px(BAR_GAP) : 0
     // Centered with its bar, if any, below it.
     const firstCenter = top + rowHeight / 2 - ((item.lines.length - 1) * lineHeight) / 2 - (bar + barGap) / 2
     item.lines.forEach((line, i) => {
@@ -332,7 +353,7 @@ export function makeTaskbarStripSvg(args: {
       parts.push(
         `<text x="${textX}" y="${center}" dominant-baseline="central" fill="${line.color}" font-family='${fontCss}' font-size="${fontSize}" font-weight="${weight}" style="font-variant-numeric:tabular-nums">${escapeXmlText(line.text)}</text>`
       )
-      if (bars && typeof line.fill === "number" && textWidth > 0) {
+      if (showBar && typeof line.fill === "number" && textWidth > 0) {
         const barY = Math.round(center + fontSize * 0.55 + barGap)
         const filled = Math.round(textWidth * Math.min(1, Math.max(0, line.fill)))
         const rect = (w: number, opacity: string) =>

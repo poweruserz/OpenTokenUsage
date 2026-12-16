@@ -97,6 +97,28 @@ describe("buildTaskbarStripItems", () => {
     expect(claude!.lines.map((line) => line.color)).toEqual([PACE_COLORS.dark.behind, "#ffffff"])
   })
 
+  it("shows today's remaining weekly points even in used mode and on a weekly-only plan", () => {
+    const nowMs = Date.UTC(2026, 0, 2)
+    const resetsAt = new Date(nowMs + 6 * 86_400_000).toISOString()
+    const data: PluginOutput = {
+      providerId: "codex", displayName: "Codex", iconUrl: "",
+      lines: [{ type: "progress", label: "Weekly", used: 20, limit: 100, format: { kind: "percent" }, resetsAt }],
+    }
+    const weekly = { id: "codex", label: "Weekly", weekly: true, fraction: 0.2 }
+    const [item] = buildTaskbarStripItems({
+      order: ["codex"], pluginsMeta, pluginStates: { codex: { data } },
+      primaryBars: [weekly], weeklyBars: [weekly], nowMs,
+      onLightTaskbar: false, logoColors: true, displayMode: "used",
+      style: style({ lineModes: { codex: "daily" } }),
+    })
+    expect(item.lines).toMatchObject([{ label: "Today", text: "8.6%" }])
+    expect(item.lines[0].fill).toBeCloseTo(0.6)
+    const args = { items: [item], style: style({ lineModes: { codex: "daily" } }), scale: 1 }
+    expect(makeTaskbarStripSvg(args).svg).toContain('fill-opacity="0.25"')
+    expect(makeTaskbarStripSvg({ ...args, bars: false }).svg).not.toContain('fill-opacity="0.25"')
+    expect(build({ lineModes: { claude: "daily" } })[0].lines[0].text).toBe("--")
+  })
+
   it("shows session, weekly or both per provider, and can drop the % sign", () => {
     const texts = (patch: Partial<TaskbarStripStyle>) => build({ colorMode: "off", ...patch })[0]!.lines.map((line) => line.text)
     expect(texts({ lineModes: { claude: "session" } })).toEqual(["58%"])
@@ -439,14 +461,14 @@ describe("normalizeTaskbarStripStyle", () => {
       warnAt: 250,
       providers: ["a", 1, "b"],
       bold: false,
-      lineModes: { claude: "weekly", codex: "sideways" },
+      lineModes: { claude: "weekly", extra: "daily", codex: "sideways" },
     }
     expect(normalizeTaskbarStripStyle(stored)).toEqual({
       ...DEFAULT_TASKBAR_STRIP_STYLE,
       fontSize: 13,
       bold: false,
       providers: ["a", "b"],
-      lineModes: { claude: "weekly" },
+      lineModes: { claude: "weekly", extra: "daily" },
       // Saved without a color mode: from before they existed (below).
       colorMode: "heat",
     })

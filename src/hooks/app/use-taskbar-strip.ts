@@ -72,7 +72,11 @@ export function useTaskbarStrip(args: {
   const locale = useLocaleStore((state) => state.locale)
   const showingRef = useRef(false)
   // A followed card shows its time to reset: draw again every minute while one does.
-  const now = useNowTicker({ enabled: enabled && focus !== null, intervalMs: 60_000, pauseWhenHidden: false })
+  const now = useNowTicker({
+    enabled: enabled && (focus !== null || Object.values(style.lineModes).includes("daily")),
+    intervalMs: 60_000,
+    pauseWhenHidden: false,
+  })
   // Start with this window's scale; the host asks for the taskbars' own ones.
   const [dpis, setDpis] = useState<number[]>(() => [Math.round((window.devicePixelRatio || 1) * 96)])
 

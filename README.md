@@ -113,6 +113,8 @@ Costs come from [ccusage](https://github.com/ryoppippi/ccusage), which runs thro
 
 Settings → **Taskbar & desktop** picks what sits next to the clock and puts logos with session and weekly numbers into the taskbar: choose up to 6 providers and their order, the font and size, and a color scale that warms up as you use more. The strip and the desktop widgets share this look.
 
+Choose **Today** for a provider with a weekly limit to see how much of that limit you can still use today. Each 24 hours from the weekly reset adds 1/7 (14.29%). On day two, 20% used leaves 8.6% for today. Savings carry over, and overspending reduces future allowances. The number always shows the share left in weekly percentage points. The bar fills at one day's allowance. Missing or expired reset data shows **--** until refreshed.
+
 **Right** keeps the strip beside the notification area. The other choice follows how Windows aligns the taskbar icons: **Left** (the taskbar's left edge) when they are centered, **Center** when they are aligned left. The strip measures the Start, Widgets, app and tray buttons and stays in the free space next to them, so it never covers one; with no free space wide enough, it hides. **Offset (px)** adds spacing (0–4096, scaled with the display). The default stays Right with an 8 px offset, and the placement applies to every selected taskbar.
 
 ## At Home on Windows 11

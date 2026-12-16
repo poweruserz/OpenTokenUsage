@@ -45,6 +45,7 @@ const LINE_MODE_LABELS = {
   both: "settings.strip.lineBoth",
   session: "label.Session",
   weekly: "label.Weekly",
+  daily: "label.Today",
 } as const
 
 const COLOR_MODE_LABELS = {
@@ -111,6 +112,7 @@ function StripProviderRow({
   checked,
   disabled,
   lineMode,
+  hasWeekly,
   onToggle,
   onLineModeChange,
 }: {
@@ -119,6 +121,7 @@ function StripProviderRow({
   checked: boolean
   disabled: boolean
   /** Absent for a provider that shows a text value: it has no session or weekly line to pick. */
+  hasWeekly: boolean
   lineMode?: TaskbarStripLineMode
   onToggle: (id: string) => void
   onLineModeChange: (id: string, mode: TaskbarStripLineMode) => void
@@ -147,11 +150,13 @@ function StripProviderRow({
           onChange={(e) => onLineModeChange(id, e.target.value as TaskbarStripLineMode)}
           className="fluent-control h-6 w-24 py-0 text-xs"
         >
-          {(Object.keys(LINE_MODE_LABELS) as TaskbarStripLineMode[]).map((mode) => (
-            <option key={mode} value={mode}>
-              {t(LINE_MODE_LABELS[mode])}
-            </option>
-          ))}
+          {(Object.keys(LINE_MODE_LABELS) as TaskbarStripLineMode[])
+            .filter((mode) => mode !== "daily" || hasWeekly)
+            .map((mode) => (
+              <option key={mode} value={mode}>
+                {t(LINE_MODE_LABELS[mode])}
+              </option>
+            ))}
         </select>
       )}
       <Checkbox
@@ -515,6 +520,7 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
                       name={nameOf(id)}
                       checked={shown.includes(id)}
                       disabled={full && !shown.includes(id)}
+                      hasWeekly={pluginsMeta.some((meta) => meta.id === id && meta.weeklyCandidate)}
                       lineMode={textOnly(id) ? undefined : (style.lineModes[id] ?? "both")}
                       onToggle={toggleProvider}
                       onLineModeChange={(provider, mode) => update({ lineModes: { ...style.lineModes, [provider]: mode } })}
