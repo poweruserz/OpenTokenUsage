@@ -18,3 +18,16 @@ it("reads Windows before changing the app icon in either direction", async () =>
   await waitFor(() => expect(toggle).toBeChecked())
   expect(invoke).toHaveBeenLastCalledWith("tray_clock_visibility", { visible: true })
 })
+
+it("refreshes the Windows preference on focus without writing or remounting", async () => {
+  vi.mocked(invoke).mockClear().mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+  const { unmount } = render(<TrayClockToggle />)
+  const toggle = screen.getByRole("checkbox")
+  await waitFor(() => expect(toggle).toBeChecked())
+  fireEvent.focus(window)
+  await waitFor(() => expect(toggle).not.toBeChecked())
+  expect(invoke).toHaveBeenLastCalledWith("tray_clock_visibility", { visible: null })
+  unmount()
+  fireEvent.focus(window)
+  expect(invoke).toHaveBeenCalledTimes(2)
+})
