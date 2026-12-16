@@ -111,11 +111,12 @@ describe("buildTaskbarStripItems", () => {
       onLightTaskbar: false, logoColors: true, displayMode: "used",
       style: style({ lineModes: { codex: "daily" } }),
     })
-    expect(item.lines).toMatchObject([{ label: "Today", text: "8.6%" }])
-    expect(item.lines[0].fill).toBeCloseTo(0.6)
+    expect(item.lines).toMatchObject([{ label: "Today", text: "9%" }])
+    expect(item.lines[0].fill).toBeUndefined()
+    expect(item.lines[0].used).toBeCloseTo(0.4)
     const args = { items: [item], style: style({ lineModes: { codex: "daily" } }), scale: 1 }
-    expect(makeTaskbarStripSvg(args).svg).toContain('fill-opacity="0.25"')
-    expect(makeTaskbarStripSvg({ ...args, bars: false }).svg).not.toContain('fill-opacity="0.25"')
+    expect(makeTaskbarStripSvg(args).svg).not.toContain('fill-opacity="0.25"')
+    expect(makeTaskbarStripSvg({ ...args, bars: true }).svg).not.toContain('fill-opacity="0.25"')
     expect(build({ lineModes: { claude: "daily" } })[0].lines[0].text).toBe("--")
   })
 
@@ -123,9 +124,9 @@ describe("buildTaskbarStripItems", () => {
     const patch = { lineModes: { claude: "sessionDaily", codex: "sessionDaily" } } as const
     expect(build(patch)[0].lines.map((line) => line.text)).toEqual(["58%", "--"])
     const [claude, codex] = build({ ...patch, showLineLabels: true, showPercentSign: false })
-    expect(claude.lines.map((line) => line.text)).toEqual(["5H 58", "T --"])
+    expect(claude.lines.map((line) => line.text)).toEqual(["H 58", "T --"])
     expect(codex.lines.map((line) => line.text)).toEqual(["T --"])
-    expect(build({ showLineLabels: true })[0].lines.map((line) => line.text)).toEqual(["5H 58%", "W 12%"])
+    expect(build({ showLineLabels: true })[0].lines.map((line) => line.text)).toEqual(["H 58%", "W 12%"])
     expect(normalizeTaskbarStripStyle({ ...patch, showLineLabels: true })).toMatchObject({
       ...patch, showLineLabels: true,
     })

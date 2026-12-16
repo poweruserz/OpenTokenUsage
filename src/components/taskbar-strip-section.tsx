@@ -37,6 +37,7 @@ import { colorOnScale, stripPluginSettings, stripTextLabel } from "@/lib/taskbar
 import { cn } from "@/lib/utils"
 import { useAppPluginStore } from "@/stores/app-plugin-store"
 import { useAppPreferencesStore } from "@/stores/app-preferences-store"
+import { DailyBudgetSettings } from "@/components/daily-budget-settings"
 import { StripPlacement } from "@/components/strip-placement"
 
 const FONT_SIZES = [10, 11, 12, 13, 14, 15]
@@ -149,7 +150,7 @@ function StripProviderRow({
           value={lineMode}
           aria-label={t("settings.strip.lineMode", { name })}
           onChange={(e) => onLineModeChange(id, e.target.value as TaskbarStripLineMode)}
-          className="fluent-control h-6 w-24 py-0 text-xs"
+          className="fluent-control h-6 w-32 py-0 text-xs"
         >
           {(Object.keys(LINE_MODE_LABELS) as TaskbarStripLineMode[])
             .filter((mode) => hasWeekly || (mode !== "daily" && mode !== "sessionDaily"))
@@ -529,6 +530,9 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
                   ))}
                 </SortableContext>
               </DndContext>
+              {shown.some((id) => ["daily", "sessionDaily"].includes(style.lineModes[id])) && (
+                <DailyBudgetSettings shares={style.dailyShares} onChange={(dailyShares) => update({ dailyShares })} />
+              )}
               <p className="mt-1 text-xs text-muted-foreground">{t("settings.strip.providersHint")}</p>
             </div>
 

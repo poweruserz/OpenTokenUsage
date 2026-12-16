@@ -13,7 +13,7 @@ import { formatCompactDuration } from "@/lib/pace-tooltip"
 import { formatTrayPercentText } from "@/lib/tray-tooltip"
 import { escapeXmlText } from "@/lib/tray-bars-icon"
 import { readableBrandColor } from "@/lib/tray-provider-icons"
-import { dailyBudgetLeft } from "@/lib/daily-budget"
+import { dailyBudget } from "@/lib/daily-budget"
 import { isWslId } from "@/lib/accounts"
 
 /**
@@ -248,7 +248,7 @@ export function buildTaskbarStripItems(args: {
         : line
     const usageLine = (bar: TrayPrimaryBar) => {
       const isWeekly = bar.weekly || (weekly?.weekly && bar.label === weekly.label)
-      const tag = isWeekly ? "W" : bar.label === "Session" ? "5H" : ""
+      const tag = isWeekly ? "W" : bar.label === "Session" ? "H" : ""
       return tagged({
         text: focused ? detailText(primary.id, bar) : text(bar),
         ...(focused ? { value: text(bar) } : {}),
@@ -262,17 +262,16 @@ export function buildTaskbarStripItems(args: {
       const metric = pluginStates[primary.id]?.data?.lines.find(
         (line) => line.type === "progress" && weekly?.weekly && line.label === weekly.label
       )
-      const left = dailyBudgetLeft(metric, nowMs)
+      const budget = dailyBudget(metric, nowMs, style.dailyShares)
       const lines = selected === "sessionDaily" && primary.label === "Session" ? [usageLine(primary)] : []
       let today: TaskbarStripLine = { text: "--", label: "Today", color: base }
-      if (left !== undefined) {
-        // Keep the number in weekly points. A full bar represents one day's allowance.
-        const fill = Math.min(1, left * 7)
-        const percent = (left * 100).toFixed(1)
+      if (budget) {
+        const { left, allowance } = budget
+        const percent = String(Math.round(left * 100))
+        const fill = allowance ? Math.min(1, left / allowance) : 0
         today = {
           label: "Today",
           text: style.showPercentSign ? percent + "%" : percent,
-          fill,
           used: 1 - fill,
           color: lineColor({ id: primary.id, fraction: fill }, base, style, "left", onLightTaskbar),
         }
@@ -356,8 +355,7 @@ export function makeTaskbarStripSvg(args: {
     const textWidth = Math.ceil(
       Math.max(0, ...item.lines.map((line) => measure(line.text.replace(/\d/g, "0"), fontSize, fontCss, weight)))
     )
-    // Widgets have an explicit toggle. On the taskbar only Today gets a bar.
-    const showBar = args.bars ?? (style.lineModes[item.id] === "daily" && item.lines[0]?.label === "Today")
+    const showBar = bars && item.lines.some((line) => typeof line.fill === "number")
     const bar = showBar ? px(BAR) : 0
     const barGap = showBar ? px(BAR_GAP) : 0
     // Centered with its bar, if any, below it.

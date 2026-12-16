@@ -1,3 +1,4 @@
+import { normalizeDailyShares } from "@/lib/daily-budget";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import type { PluginMeta } from "@/lib/plugin-types";
 import { isLanguagePreference, type LanguagePreference } from "@/lib/i18n";
@@ -922,6 +923,7 @@ export type TaskbarStripStyle = {
   criticalColor: string;
   /** Per provider id; missing = "both" (session on top, weekly below). */
   lineModes: Record<string, TaskbarStripLineMode>;
+  dailyShares: number[] | null;
   showLineLabels: boolean;
   showPercentSign: boolean;
   monitors: TaskbarStripMonitors;
@@ -951,6 +953,7 @@ export const DEFAULT_TASKBAR_STRIP_STYLE: TaskbarStripStyle = {
   warnColor: "#F5A524",
   criticalColor: "#F04438",
   lineModes: {},
+  dailyShares: null,
   showLineLabels: false,
   showPercentSign: true,
   monitors: "primary",
@@ -1022,6 +1025,7 @@ export function normalizeTaskbarStripStyle(value: unknown): TaskbarStripStyle {
         (entry): entry is [string, TaskbarStripLineMode] => STRIP_LINE_MODES.includes(entry[1] as TaskbarStripLineMode)
       )
     ),
+    dailyShares: normalizeDailyShares(raw.dailyShares),
     showLineLabels: raw.showLineLabels === true,
     showPercentSign: typeof raw.showPercentSign === "boolean" ? raw.showPercentSign : d.showPercentSign,
     monitors: normalizeStripMonitors(raw.monitors),
