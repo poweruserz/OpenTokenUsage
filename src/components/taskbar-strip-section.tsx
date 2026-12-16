@@ -530,11 +530,12 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
                   ))}
                 </SortableContext>
               </DndContext>
-              {shown.some((id) => ["daily", "sessionDaily"].includes(style.lineModes[id])) && (
-                <DailyBudgetSettings shares={style.dailyShares} onChange={(dailyShares) => update({ dailyShares })} />
-              )}
               <p className="mt-1 text-xs text-muted-foreground">{t("settings.strip.providersHint")}</p>
             </div>
+
+            {shown.some((id) => ["daily", "sessionDaily"].includes(style.lineModes[id])) && (
+              <DailyBudgetSettings shares={style.dailyShares} onChange={(dailyShares) => update({ dailyShares })} />
+            )}
 
             <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
               <Checkbox
