@@ -808,6 +808,64 @@ describe("antigravity plugin", () => {
     expect(result.lines.map((l) => l.label)).toEqual(["Session", "Claude"])
   })
 
+  it("reads pooled 5h and weekly quotas from `agy usage --json` when no local server is reachable", async () => {
+    const ctx = makeCtx()
+    setupSqliteMock(ctx, null)
+    ctx.host.ls.discover.mockReturnValue(null)
+    ctx.host.agyCli = {
+      usage: vi.fn().mockReturnValue(JSON.stringify({
+        status: "SUCCESS",
+        command: {
+          name: "usage",
+          data: {
+            groups: [
+              {
+                name: "Gemini Models",
+                buckets: [
+                  { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.656, reset_time: "2026-12-24T01:53:11Z" },
+                  { id: "gemini-5h", window: "5h", remaining_fraction: 0.915, reset_time: "2026-12-20T10:12:26Z" },
+                ],
+              },
+              {
+                name: "Claude and GPT models",
+                buckets: [
+                  { id: "3p-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: "2026-12-27T05:15:21Z" },
+                  { id: "3p-5h", window: "5h", remaining_fraction: 0, reset_time: "2026-12-20T10:15:21Z" },
+                ],
+              },
+            ],
+          },
+        },
+      })),
+    }
+
+    const plugin = await loadPlugin()
+    const result = plugin.probe(ctx)
+
+    expect(ctx.host.agyCli.usage).toHaveBeenCalledTimes(1)
+    expect(ctx.host.http.request).not.toHaveBeenCalled()
+    expect(result.plan).toBeNull()
+    expect(result.lines.map((l) => ({ label: l.label, used: l.used, resetsAt: l.resetsAt }))).toEqual([
+      { label: "Session", used: 8, resetsAt: "2026-12-20T10:12:26Z" },
+      { label: "Weekly", used: 34, resetsAt: "2026-12-24T01:53:11Z" },
+      { label: "Claude", used: 100, resetsAt: "2026-12-20T10:15:21Z" },
+      { label: "Claude Weekly", used: 50, resetsAt: "2026-12-27T05:15:21Z" },
+    ])
+  })
+
+  it("falls through to Cloud Code when `agy usage --json` returns null or non-SUCCESS", async () => {
+    const ctx = makeCtx()
+    setupSqliteMock(ctx, null)
+    ctx.host.ls.discover.mockReturnValue(null)
+    ctx.host.agyCli = {
+      usage: vi.fn().mockReturnValue(JSON.stringify({ status: "ERROR" })),
+    }
+
+    const plugin = await loadPlugin()
+    expect(() => plugin.probe(ctx)).toThrow(LOGIN_MESSAGE)
+    expect(ctx.host.agyCli.usage).toHaveBeenCalledTimes(1)
+  })
+
   it("tries agy Cloud Code even when the keychain token matches a SQLite token", async () => {
     const ctx = makeCtx()
     const futureExpiry = Math.floor(Date.now() / 1000) + 3600

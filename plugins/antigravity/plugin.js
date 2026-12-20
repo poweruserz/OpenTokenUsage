@@ -1061,6 +1061,52 @@
     return probeDiscovery(ctx, discoverAgyLs(ctx))
   }
 
+  // Official `agy usage --json` CLI output:
+  //   { status: "SUCCESS", command: { name: "usage", data: { groups: [{ name, buckets: [{ id, window, remaining_fraction, reset_time, disabled }] }] } } }
+  // Normalizes snake_case fields into the RetrieveUserQuotaSummary shape so parseQuotaSummary
+  // enforces the exact same bucketId whitelist, ordering, and Argon rules.
+  function probeAgyCli(ctx) {
+    if (!ctx.host.agyCli || typeof ctx.host.agyCli.usage !== "function") return null
+    var raw
+    try {
+      raw = ctx.host.agyCli.usage()
+    } catch (e) {
+      ctx.host.log.warn("agyCli.usage threw: " + String(e))
+      return null
+    }
+    if (!raw) return null
+    var parsed = ctx.util.tryParseJson(raw)
+    var groups = parsed && parsed.status === "SUCCESS" &&
+      parsed.command && parsed.command.data && Array.isArray(parsed.command.data.groups)
+      ? parsed.command.data.groups
+      : null
+    if (!groups) return null
+
+    var normalized = []
+    for (var i = 0; i < groups.length; i++) {
+      var g = groups[i]
+      if (!g || typeof g !== "object") continue
+      var srcBuckets = Array.isArray(g.buckets) ? g.buckets : []
+      var buckets = []
+      for (var j = 0; j < srcBuckets.length; j++) {
+        var b = srcBuckets[j]
+        if (!b || typeof b !== "object") continue
+        buckets.push({
+          bucketId: b.id,
+          window: b.window,
+          remainingFraction: b.remaining_fraction,
+          resetTime: b.reset_time,
+          disabled: b.disabled,
+        })
+      }
+      normalized.push({ displayName: g.name, buckets: buckets })
+    }
+
+    var lines = parseQuotaSummary(ctx, { groups: normalized })
+    if (!lines || lines.length === 0) return null
+    return { plan: null, lines: lines }
+  }
+
   // Same order as the SQLite path: the stored token while it has a minute left, then our
   // cached refresh of it, then a Google refresh — only on an auth failure or with nothing to try.
   function probeAgyKeychain(ctx, agy, nowSec) {
@@ -1095,6 +1141,9 @@
 
     var agyLsResult = probeAgyLs(ctx)
     if (agyLsResult) return agyLsResult
+
+    var agyCliResult = probeAgyCli(ctx)
+    if (agyCliResult) return agyCliResult
 
     var dbTokenCandidates = loadOAuthTokenCandidates(ctx)
 

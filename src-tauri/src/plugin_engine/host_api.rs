@@ -792,6 +792,9 @@ pub(crate) fn inject_host_api_with_deadline<'js>(
     if account.is_none() && plugin_id == "claude" {
         inject_claude_desktop(ctx, &host)?;
     }
+    if account.is_none() && plugin_id == "antigravity" {
+        inject_agy_cli(ctx, &host, deadline)?;
+    }
     inject_ls(ctx, &host, plugin_id)?;
     // An account copy reads the same kind of local logs as its base plugin (from its own home). A
     // WSL copy reads none: its logs live in WSL, far too slow to scan over \\wsl.localhost.
@@ -849,6 +852,63 @@ fn inject_claude_desktop<'js>(ctx: &Ctx<'js>, host: &Object<'js>) -> rquickjs::R
         })?,
     )?;
     host.set("claudeDesktop", desktop)?;
+    Ok(())
+}
+
+const AGY_CLI_TIMEOUT: Duration = Duration::from_secs(10);
+
+fn run_agy_usage_json(timeout: Duration) -> Option<String> {
+    let mut candidates: Vec<String> = vec!["agy".to_string()];
+    #[cfg(windows)]
+    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+        let fallback = PathBuf::from(local_app_data).join("agy").join("bin").join("agy.exe");
+        if fallback.is_file() {
+            candidates.push(fallback.to_string_lossy().into_owned());
+        }
+    }
+
+    for program in candidates {
+        let mut command = silent_command(&program);
+        command.args(["usage", "--json"]);
+        match output_with_timeout(&mut command, timeout) {
+            Ok(output) => {
+                if !output.status.success() {
+                    log::info!(
+                        "[plugin:antigravity] agy usage exited with status {:?}",
+                        output.status.code()
+                    );
+                    return None;
+                }
+                let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                return (!text.is_empty()).then_some(text);
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(err) => {
+                log::warn!("[plugin:antigravity] agy usage failed: {}", err);
+                return None;
+            }
+        }
+    }
+    None
+}
+
+fn inject_agy_cli<'js>(
+    ctx: &Ctx<'js>,
+    host: &Object<'js>,
+    deadline: ProbeDeadline,
+) -> rquickjs::Result<()> {
+    let agy_cli = Object::new(ctx.clone())?;
+    agy_cli.set(
+        "usage",
+        Function::new(ctx.clone(), move |_ctx_inner: Ctx<'_>| -> rquickjs::Result<Option<String>> {
+            let Some(timeout) = deadline.clamp_duration(AGY_CLI_TIMEOUT) else {
+                log::warn!("[plugin:antigravity] agy usage skipped: probe deadline elapsed");
+                return Ok(None);
+            };
+            Ok(run_agy_usage_json(timeout))
+        })?,
+    )?;
+    host.set("agyCli", agy_cli)?;
     Ok(())
 }
 
@@ -6080,6 +6140,30 @@ wait
                 r#"__openusage_ctx.host.cursorAuth.decrypt("plain-token")"#,
             );
             assert!(missing.is_err(), "cursor-x must not receive cursorAuth");
+        });
+    }
+
+    #[test]
+    fn agy_cli_is_only_injected_for_antigravity_plugin() {
+        let rt = Runtime::new().expect("runtime");
+        let ctx = Context::full(&rt).expect("context");
+        ctx.with(|ctx| {
+            let app_data = std::env::temp_dir();
+            inject_host_api(&ctx, "antigravity", &app_data, "0.0.0").expect("inject");
+            let has_usage: bool = ctx
+                .eval(r#"typeof __openusage_ctx.host.agyCli.usage === "function""#)
+                .expect("agyCli.usage");
+            assert!(has_usage);
+        });
+
+        let ctx = Context::full(&rt).expect("context");
+        ctx.with(|ctx| {
+            let app_data = std::env::temp_dir();
+            inject_host_api(&ctx, "claude", &app_data, "0.0.0").expect("inject");
+            let is_undef: bool = ctx
+                .eval(r#"typeof __openusage_ctx.host.agyCli === "undefined""#)
+                .expect("claude agyCli");
+            assert!(is_undef, "non-antigravity plugin must not receive agyCli");
         });
     }
 }
