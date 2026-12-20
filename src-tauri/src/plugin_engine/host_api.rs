@@ -857,7 +857,33 @@ fn inject_claude_desktop<'js>(ctx: &Ctx<'js>, host: &Object<'js>) -> rquickjs::R
 
 const AGY_CLI_TIMEOUT: Duration = Duration::from_secs(10);
 
-fn run_agy_usage_json(timeout: Duration) -> Option<String> {
+#[derive(serde::Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum AgyCliResult {
+    Ok { stdout: String },
+    NotFound,
+    Failed {
+        #[serde(rename = "authFailed")]
+        auth_failed: bool,
+    },
+}
+
+fn looks_like_agy_auth_error(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    lower.contains("unauthenticated")
+        || lower.contains("unauthorized")
+        || lower.contains("invalid_grant")
+        || lower.contains("token expired")
+        || lower.contains("session expired")
+        || lower.contains("status 401")
+        || lower.contains("status 403")
+        || lower.contains("\"code\":401")
+        || lower.contains("\"code\": 401")
+        || lower.contains("\"code\":403")
+        || lower.contains("\"code\": 403")
+}
+
+fn run_agy_usage_json(timeout: Duration) -> AgyCliResult {
     let mut candidates: Vec<String> = vec!["agy".to_string()];
     #[cfg(windows)]
     if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
@@ -872,24 +898,29 @@ fn run_agy_usage_json(timeout: Duration) -> Option<String> {
         command.args(["usage", "--json"]);
         match output_with_timeout(&mut command, timeout) {
             Ok(output) => {
+                let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
                 if !output.status.success() {
                     log::info!(
                         "[plugin:antigravity] agy usage exited with status {:?}",
                         output.status.code()
                     );
-                    return None;
+                    return AgyCliResult::Failed {
+                        auth_failed: looks_like_agy_auth_error(&text),
+                    };
                 }
-                let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
-                return (!text.is_empty()).then_some(text);
+                if text.is_empty() {
+                    return AgyCliResult::Failed { auth_failed: false };
+                }
+                return AgyCliResult::Ok { stdout: text };
             }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
             Err(err) => {
                 log::warn!("[plugin:antigravity] agy usage failed: {}", err);
-                return None;
+                return AgyCliResult::Failed { auth_failed: false };
             }
         }
     }
-    None
+    AgyCliResult::NotFound
 }
 
 fn inject_agy_cli<'js>(
@@ -900,12 +931,16 @@ fn inject_agy_cli<'js>(
     let agy_cli = Object::new(ctx.clone())?;
     agy_cli.set(
         "usage",
-        Function::new(ctx.clone(), move |_ctx_inner: Ctx<'_>| -> rquickjs::Result<Option<String>> {
-            let Some(timeout) = deadline.clamp_duration(AGY_CLI_TIMEOUT) else {
-                log::warn!("[plugin:antigravity] agy usage skipped: probe deadline elapsed");
-                return Ok(None);
+        Function::new(ctx.clone(), move |_ctx_inner: Ctx<'_>| -> rquickjs::Result<String> {
+            let result = match deadline.clamp_duration(AGY_CLI_TIMEOUT) {
+                Some(timeout) => run_agy_usage_json(timeout),
+                None => {
+                    log::warn!("[plugin:antigravity] agy usage skipped: probe deadline elapsed");
+                    AgyCliResult::Failed { auth_failed: false }
+                }
             };
-            Ok(run_agy_usage_json(timeout))
+            Ok(serde_json::to_string(&result)
+                .unwrap_or_else(|_| r#"{"status":"failed","authFailed":false}"#.to_string()))
         })?,
     )?;
     host.set("agyCli", agy_cli)?;
@@ -6165,5 +6200,9 @@ wait
                 .expect("claude agyCli");
             assert!(is_undef, "non-antigravity plugin must not receive agyCli");
         });
+
+        assert!(looks_like_agy_auth_error(r#"{"error":{"code":401,"status":"UNAUTHENTICATED"}}"#));
+        assert!(looks_like_agy_auth_error("invalid_grant: token expired"));
+        assert!(!looks_like_agy_auth_error("connection timed out"));
     }
 }

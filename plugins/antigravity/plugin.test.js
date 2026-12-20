@@ -814,28 +814,31 @@ describe("antigravity plugin", () => {
     ctx.host.ls.discover.mockReturnValue(null)
     ctx.host.agyCli = {
       usage: vi.fn().mockReturnValue(JSON.stringify({
-        status: "SUCCESS",
-        command: {
-          name: "usage",
-          data: {
-            groups: [
-              {
-                name: "Gemini Models",
-                buckets: [
-                  { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.656, reset_time: "2026-12-24T01:53:11Z" },
-                  { id: "gemini-5h", window: "5h", remaining_fraction: 0.915, reset_time: "2026-12-20T10:12:26Z" },
-                ],
-              },
-              {
-                name: "Claude and GPT models",
-                buckets: [
-                  { id: "3p-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: "2026-12-27T05:15:21Z" },
-                  { id: "3p-5h", window: "5h", remaining_fraction: 0, reset_time: "2026-12-20T10:15:21Z" },
-                ],
-              },
-            ],
+        status: "ok",
+        stdout: JSON.stringify({
+          status: "SUCCESS",
+          command: {
+            name: "usage",
+            data: {
+              groups: [
+                {
+                  name: "Gemini Models",
+                  buckets: [
+                    { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.656, reset_time: "2026-12-24T01:53:11Z" },
+                    { id: "gemini-5h", window: "5h", remaining_fraction: 0.915, reset_time: "2026-12-20T10:12:26Z" },
+                  ],
+                },
+                {
+                  name: "Claude and GPT models",
+                  buckets: [
+                    { id: "3p-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: "2026-12-27T05:15:21Z" },
+                    { id: "3p-5h", window: "5h", remaining_fraction: 0, reset_time: "2026-12-20T10:15:21Z" },
+                  ],
+                },
+              ],
+            },
           },
-        },
+        }),
       })),
     }
 
@@ -853,17 +856,53 @@ describe("antigravity plugin", () => {
     ])
   })
 
-  it("falls through to Cloud Code when `agy usage --json` returns null or non-SUCCESS", async () => {
+  it("throws LOGIN_MESSAGE when `agy usage --json` fails and no saved login exists", async () => {
     const ctx = makeCtx()
     setupSqliteMock(ctx, null)
     ctx.host.ls.discover.mockReturnValue(null)
     ctx.host.agyCli = {
-      usage: vi.fn().mockReturnValue(JSON.stringify({ status: "ERROR" })),
+      usage: vi.fn().mockReturnValue(JSON.stringify({ status: "failed", authFailed: false })),
     }
 
     const plugin = await loadPlugin()
     expect(() => plugin.probe(ctx)).toThrow(LOGIN_MESSAGE)
     expect(ctx.host.agyCli.usage).toHaveBeenCalledTimes(1)
+  })
+
+  it("says unavailable, not not-set-up, when `agy usage --json` fails transiently with a saved unified login", async () => {
+    const ctx = makeCtx()
+    setupSqliteMock(ctx, null)
+    ctx.host.ls.discover.mockReturnValue(null)
+    ctx.host.agyCli = {
+      usage: vi.fn().mockReturnValue(JSON.stringify({ status: "failed", authFailed: false })),
+    }
+    ctx.host.keychain.readGenericPassword.mockImplementation((service, account) => {
+      if (service === "gemini" && account === "antigravity-unified") {
+        return JSON.stringify({ token: { access_token: "ya29.unified", refresh_token: "1//unified" } })
+      }
+      throw new Error("keychain item not found")
+    })
+
+    const plugin = await loadPlugin()
+    expect(() => plugin.probe(ctx)).toThrow("Antigravity quota data unavailable. Try again later.")
+  })
+
+  it("says session expired, not not-set-up, when `agy usage --json` rejects auth with a saved unified login", async () => {
+    const ctx = makeCtx()
+    setupSqliteMock(ctx, null)
+    ctx.host.ls.discover.mockReturnValue(null)
+    ctx.host.agyCli = {
+      usage: vi.fn().mockReturnValue(JSON.stringify({ status: "failed", authFailed: true })),
+    }
+    ctx.host.keychain.readGenericPassword.mockImplementation((service, account) => {
+      if (service === "gemini" && account === "antigravity-unified") {
+        return JSON.stringify({ token: { access_token: "ya29.expired", refresh_token: "1//revoked" } })
+      }
+      throw new Error("keychain item not found")
+    })
+
+    const plugin = await loadPlugin()
+    expect(() => plugin.probe(ctx)).toThrow("Session expired. Run `agy` to log in again.")
   })
 
   it("tries agy Cloud Code even when the keychain token matches a SQLite token", async () => {

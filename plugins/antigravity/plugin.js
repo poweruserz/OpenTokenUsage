@@ -6,6 +6,7 @@
   ]
   var AGY_KEYCHAIN_SERVICE = "gemini"
   var AGY_KEYCHAIN_ACCOUNT = "antigravity"
+  var UNIFIED_KEYCHAIN_ACCOUNT = "antigravity-unified"
   // Production first for the plan and the per-model lists; the quota summary asks daily first
   // (requestQuotaSummaries).
   var CLOUD_CODE_URLS = [
@@ -349,6 +350,20 @@
     } catch (e) {
       ctx.host.log.info("agy keychain read failed: " + String(e))
       return null
+    }
+  }
+
+  // Read-only presence check for Antigravity 2.42+ unified sign-in ("gemini:antigravity-unified").
+  // Used only when all probes fail so a saved unified login isn't misreported as "not set up".
+  function hasUnifiedKeychainLogin(ctx) {
+    if (!ctx.host.keychain || typeof ctx.host.keychain.readGenericPassword !== "function") {
+      return false
+    }
+    try {
+      var raw = ctx.host.keychain.readGenericPassword(AGY_KEYCHAIN_SERVICE, UNIFIED_KEYCHAIN_ACCOUNT)
+      return Boolean(extractAgyTokens(ctx, raw))
+    } catch (e) {
+      return false
     }
   }
 
@@ -1061,26 +1076,61 @@
     return probeDiscovery(ctx, discoverAgyLs(ctx))
   }
 
-  // Official `agy usage --json` CLI output:
-  //   { status: "SUCCESS", command: { name: "usage", data: { groups: [{ name, buckets: [{ id, window, remaining_fraction, reset_time, disabled }] }] } } }
+  function looksLikeAgyAuthError(text) {
+    var lower = String(text || "").toLowerCase()
+    return lower.indexOf("unauthenticated") !== -1 ||
+      lower.indexOf("unauthorized") !== -1 ||
+      lower.indexOf("invalid_grant") !== -1 ||
+      lower.indexOf("token expired") !== -1 ||
+      lower.indexOf("session expired") !== -1 ||
+      lower.indexOf("401") !== -1 ||
+      lower.indexOf("403") !== -1
+  }
+
+  // Official `agy usage --json` CLI output wrapped by the native host:
+  //   { status: "ok", stdout: "<agy json>" } | { status: "not_found" } | { status: "failed", authFailed: bool }
   // Normalizes snake_case fields into the RetrieveUserQuotaSummary shape so parseQuotaSummary
   // enforces the exact same bucketId whitelist, ordering, and Argon rules.
+  // Returns { result, state } where state is "ok" | "not_found" | "auth_failed" | "unavailable".
   function probeAgyCli(ctx) {
-    if (!ctx.host.agyCli || typeof ctx.host.agyCli.usage !== "function") return null
+    if (!ctx.host.agyCli || typeof ctx.host.agyCli.usage !== "function") {
+      return { result: null, state: "not_found" }
+    }
     var raw
     try {
       raw = ctx.host.agyCli.usage()
     } catch (e) {
       ctx.host.log.warn("agyCli.usage threw: " + String(e))
-      return null
+      return { result: null, state: "unavailable" }
     }
-    if (!raw) return null
-    var parsed = ctx.util.tryParseJson(raw)
-    var groups = parsed && parsed.status === "SUCCESS" &&
-      parsed.command && parsed.command.data && Array.isArray(parsed.command.data.groups)
+    if (!raw) return { result: null, state: "not_found" }
+
+    var envelope = ctx.util.tryParseJson(raw)
+    if (!envelope || typeof envelope !== "object") {
+      return { result: null, state: "unavailable" }
+    }
+    if (envelope.status === "not_found") {
+      return { result: null, state: "not_found" }
+    }
+    if (envelope.status === "failed") {
+      return { result: null, state: envelope.authFailed ? "auth_failed" : "unavailable" }
+    }
+    if (envelope.status !== "ok" || typeof envelope.stdout !== "string") {
+      return { result: null, state: "unavailable" }
+    }
+
+    var parsed = ctx.util.tryParseJson(envelope.stdout)
+    if (!parsed || typeof parsed !== "object") {
+      return { result: null, state: "unavailable" }
+    }
+    if (parsed.status !== "SUCCESS") {
+      var errText = [parsed.error, parsed.message, parsed.response].filter(Boolean).join(" ")
+      return { result: null, state: looksLikeAgyAuthError(errText) ? "auth_failed" : "unavailable" }
+    }
+    var groups = parsed.command && parsed.command.data && Array.isArray(parsed.command.data.groups)
       ? parsed.command.data.groups
       : null
-    if (!groups) return null
+    if (!groups) return { result: null, state: "unavailable" }
 
     var normalized = []
     for (var i = 0; i < groups.length; i++) {
@@ -1103,8 +1153,8 @@
     }
 
     var lines = parseQuotaSummary(ctx, { groups: normalized })
-    if (!lines || lines.length === 0) return null
-    return { plan: null, lines: lines }
+    if (!lines || lines.length === 0) return { result: null, state: "unavailable" }
+    return { result: { plan: null, lines: lines }, state: "ok" }
   }
 
   // Same order as the SQLite path: the stored token while it has a minute left, then our
@@ -1142,8 +1192,8 @@
     var agyLsResult = probeAgyLs(ctx)
     if (agyLsResult) return agyLsResult
 
-    var agyCliResult = probeAgyCli(ctx)
-    if (agyCliResult) return agyCliResult
+    var agyCli = probeAgyCli(ctx)
+    if (agyCli.result) return agyCli.result
 
     var dbTokenCandidates = loadOAuthTokenCandidates(ctx)
 
@@ -1217,11 +1267,14 @@
     if (ccResult && !ccResult._authFailed) return ccResult
 
     // LOGIN_MESSAGE says no login was found; a saved one, even expired, is the user's, and a new install
-    // shows its card (use-provider-detection.ts).
-    if (dbTokenCandidates.length === 0 && !agy) throw LOGIN_MESSAGE
+    // shows its card (use-provider-detection.ts). Check the unified credential too so a failed `agy`
+    // CLI run never misreports a saved Antigravity 2.42+ login as "not set up".
+    var hasUnifiedLogin = dbTokenCandidates.length === 0 && !agy && hasUnifiedKeychainLogin(ctx)
+    if (dbTokenCandidates.length === 0 && !agy && !hasUnifiedLogin) throw LOGIN_MESSAGE
     // "Session expired" asks the user to sign in again (useLoginRecovery), so every login found must be
     // refused; one that couldn't be checked (network, 5xx, even after a refresh) makes it "unavailable".
-    if ((dbTokenCandidates.length === 0 || sqliteRefused) && (!agy || agyRefused)) {
+    var unifiedRefused = !hasUnifiedLogin || agyCli.state === "auth_failed"
+    if ((dbTokenCandidates.length === 0 || sqliteRefused) && (!agy || agyRefused) && unifiedRefused) {
       throw "Session expired. Run `agy` to log in again."
     }
     throw "Antigravity quota data unavailable. Try again later."
