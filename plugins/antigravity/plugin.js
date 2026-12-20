@@ -1269,7 +1269,9 @@
     // LOGIN_MESSAGE says no login was found; a saved one, even expired, is the user's, and a new install
     // shows its card (use-provider-detection.ts). Check the unified credential too so a failed `agy`
     // CLI run never misreports a saved Antigravity 2.42+ login as "not set up".
-    var hasUnifiedLogin = dbTokenCandidates.length === 0 && !agy && hasUnifiedKeychainLogin(ctx)
+    var hasUnifiedLogin = ((dbTokenCandidates.length === 0 && !agy) || agyCli.state === "unavailable")
+      ? hasUnifiedKeychainLogin(ctx)
+      : false
     if (dbTokenCandidates.length === 0 && !agy && !hasUnifiedLogin) throw LOGIN_MESSAGE
     // "Session expired" asks the user to sign in again (useLoginRecovery), so every login found must be
     // refused; one that couldn't be checked (network, 5xx, even after a refresh) makes it "unavailable".

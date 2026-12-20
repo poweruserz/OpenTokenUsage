@@ -905,6 +905,29 @@ describe("antigravity plugin", () => {
     expect(() => plugin.probe(ctx)).toThrow("Session expired. Run `agy` to log in again.")
   })
 
+  it("says unavailable, not session expired, when an old credential is rejected but `agy` fails transiently with a unified login", async () => {
+    const ctx = makeCtx()
+    setupSqliteMock(ctx, null)
+    ctx.host.ls.discover.mockReturnValue(null)
+    ctx.host.agyCli = {
+      usage: vi.fn().mockReturnValue(JSON.stringify({ status: "failed", authFailed: false })),
+    }
+    ctx.host.keychain.readGenericPassword.mockImplementation((service, account) => {
+      if (service === "gemini" && account === "antigravity") {
+        return JSON.stringify({
+          token: { access_token: "ya29.old-expired", expiry: new Date(Date.now() - 3600000).toISOString() },
+        })
+      }
+      if (service === "gemini" && account === "antigravity-unified") {
+        return JSON.stringify({ token: { access_token: "ya29.unified", refresh_token: "1//unified" } })
+      }
+      throw new Error("keychain item not found")
+    })
+
+    const plugin = await loadPlugin()
+    expect(() => plugin.probe(ctx)).toThrow("Antigravity quota data unavailable. Try again later.")
+  })
+
   it("tries agy Cloud Code even when the keychain token matches a SQLite token", async () => {
     const ctx = makeCtx()
     const futureExpiry = Math.floor(Date.now() / 1000) + 3600
