@@ -86,6 +86,9 @@ A session is idle once its last turn ended (`task_complete`, an aborted turn or 
 newer prompt or step was written in the last 10 minutes. A sub-agent writes its own log, so it can stand in for its
 parent. With the taskbar strip or desktop widgets on, the Codex logo gets a green dot while a session works.
 
+**Credits** appears below the quota bars on Overview when reported. Use **Customize rows**
+to hide or reorder it. The Codex detail page still shows it, under **Cost** when a chart is present.
+
 OpenUsage floors the remaining credit balance to a whole number and displays its fixed USD
 equivalent at `$0.04` per credit. For example, `820.6969075` renders as
 `$32.80 · 820 credits`. The credit balance is unbounded; the API does not provide a maximum.
