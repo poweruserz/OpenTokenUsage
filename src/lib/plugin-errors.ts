@@ -1,29 +1,5 @@
-import { getLocale, type LanguageCode } from "@/lib/i18n"
-import enUS, { type PluginErrorKey, type PluginErrorMessages } from "@/locales/plugin-errors/en-US"
-import deDE from "@/locales/plugin-errors/de-DE"
-import es419 from "@/locales/plugin-errors/es-419"
-import esES from "@/locales/plugin-errors/es-ES"
-import frFR from "@/locales/plugin-errors/fr-FR"
-import itIT from "@/locales/plugin-errors/it-IT"
-import jaJP from "@/locales/plugin-errors/ja-JP"
-import koKR from "@/locales/plugin-errors/ko-KR"
-import ptBR from "@/locales/plugin-errors/pt-BR"
-import trTR from "@/locales/plugin-errors/tr-TR"
-import zhCN from "@/locales/plugin-errors/zh-CN"
-
-const MESSAGES: Record<LanguageCode, PluginErrorMessages> = {
-  "en-US": enUS,
-  "fr-FR": frFR,
-  "de-DE": deDE,
-  "it-IT": itIT,
-  "ja-JP": jaJP,
-  "ko-KR": koKR,
-  "pt-BR": ptBR,
-  "es-419": es419,
-  "es-ES": esES,
-  "tr-TR": trTR,
-  "zh-CN": zhCN,
-}
+import { useLocaleStore } from "@/lib/i18n"
+import type { PluginErrorKey } from "@/locales/plugin-errors/en-US"
 
 /**
  * English errors thrown by plugins (plugins/<id>/plugin.js) or made by the host (runtime.rs, lib.rs,
@@ -131,7 +107,7 @@ export function matchPluginError(message: string) {
 export function translatePluginError(message: string): string {
   const match = matchPluginError(message)
   if (!match) return message
-  return MESSAGES[getLocale()][match.key].replace(/\{(\w+)\}/g, (text, name: string) => match.vars[name] ?? text)
+  return useLocaleStore.getState().catalog.pluginErrors[match.key].replace(/\{(\w+)\}/g, (text, name: string) => match.vars[name] ?? text)
 }
 
 /** What a provider says when nothing of it is on this PC: no login, no API key, not installed. */

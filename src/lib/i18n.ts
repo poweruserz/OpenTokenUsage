@@ -1,38 +1,30 @@
 import { create } from "zustand"
 import { en, type Messages, type MessageKey } from "@/locales/en"
-import { de } from "@/locales/de"
-import { es419 } from "@/locales/es-419"
-import { esES } from "@/locales/es-ES"
-import { fr } from "@/locales/fr"
-import { it } from "@/locales/it"
-import { ja } from "@/locales/ja"
-import { ko } from "@/locales/ko"
-import { ptBR } from "@/locales/pt-BR"
-import { tr } from "@/locales/tr"
-import { zhCN } from "@/locales/zh-CN"
+import enErrors, { type PluginErrorMessages } from "@/locales/plugin-errors/en-US"
+
+type Catalog = { messages: Messages; pluginErrors: PluginErrorMessages }
+const english: Catalog = { messages: en, pluginErrors: enErrors }
 
 export type { MessageKey }
 
 /** Picker order; `name` is the language's own name, `english` the subtitle. */
 export const LANGUAGES = [
-  { code: "en-US", name: "English (United States)", english: "English (United States)", messages: en },
-  { code: "fr-FR", name: "Français (France)", english: "French (France)", messages: fr },
-  { code: "de-DE", name: "Deutsch (Deutschland)", english: "German (Germany)", messages: de },
-  { code: "it-IT", name: "Italiano (Italia)", english: "Italian (Italy)", messages: it },
-  { code: "ja-JP", name: "日本語 (日本)", english: "Japanese (Japan)", messages: ja },
-  { code: "ko-KR", name: "한국어 (대한민국)", english: "Korean (South Korea)", messages: ko },
-  { code: "pt-BR", name: "Português (Brasil)", english: "Portuguese (Brazil)", messages: ptBR },
-  { code: "es-419", name: "Español (Latinoamérica)", english: "Spanish (Latin America)", messages: es419 },
-  { code: "es-ES", name: "Español (España)", english: "Spanish (Spain)", messages: esES },
-  { code: "tr-TR", name: "Türkçe (Türkiye)", english: "Turkish (Türkiye)", messages: tr },
-  { code: "zh-CN", name: "简体中文 (中国)", english: "Chinese (Simplified)", messages: zhCN },
-] as const satisfies readonly { code: string; name: string; english: string; messages: Messages }[]
+  { code: "en-US", name: "English (United States)", english: "English (United States)", load: async () => english },
+  { code: "fr-FR", name: "Français (France)", english: "French (France)", load: () => import("@/locales/fr") },
+  { code: "de-DE", name: "Deutsch (Deutschland)", english: "German (Germany)", load: () => import("@/locales/de") },
+  { code: "it-IT", name: "Italiano (Italia)", english: "Italian (Italy)", load: () => import("@/locales/it") },
+  { code: "ja-JP", name: "日本語 (日本)", english: "Japanese (Japan)", load: () => import("@/locales/ja") },
+  { code: "ko-KR", name: "한국어 (대한민국)", english: "Korean (South Korea)", load: () => import("@/locales/ko") },
+  { code: "pt-BR", name: "Português (Brasil)", english: "Portuguese (Brazil)", load: () => import("@/locales/pt-BR") },
+  { code: "es-419", name: "Español (Latinoamérica)", english: "Spanish (Latin America)", load: () => import("@/locales/es-419") },
+  { code: "es-ES", name: "Español (España)", english: "Spanish (Spain)", load: () => import("@/locales/es-ES") },
+  { code: "tr-TR", name: "Türkçe (Türkiye)", english: "Turkish (Türkiye)", load: () => import("@/locales/tr") },
+  { code: "zh-CN", name: "简体中文 (中国)", english: "Chinese (Simplified)", load: () => import("@/locales/zh-CN") },
+] as const satisfies readonly { code: string; name: string; english: string; load: () => Promise<Catalog> }[]
 
 export type LanguageCode = (typeof LANGUAGES)[number]["code"]
 /** "system" follows the Windows display language. */
 export type LanguagePreference = "system" | LanguageCode
-
-const BY_CODE = new Map<string, Messages>(LANGUAGES.map((l) => [l.code, l.messages]))
 
 /** Best match for a BCP 47 tag: exact, then regional rules, then same base language. */
 export function matchLanguage(tag: string): LanguageCode | null {
@@ -59,16 +51,13 @@ export function resolveLanguage(
 }
 
 export function isLanguagePreference(value: unknown): value is LanguagePreference {
-  return value === "system" || (typeof value === "string" && BY_CODE.has(value))
+  return value === "system" || LANGUAGES.some((l) => l.code === value)
 }
-
-// Module-level current locale so plain helpers (reset/pace/tray text) can call t() too.
-let current: LanguageCode = resolveLanguage("system")
 
 type Vars = Record<string, string | number>
 
 export function t(key: MessageKey, vars?: Vars): string {
-  const template = BY_CODE.get(current)?.[key] ?? en[key]
+  const template = useLocaleStore.getState().catalog.messages[key] ?? en[key]
   if (!vars) return template
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in vars ? String(vars[name]) : match,
@@ -86,21 +75,37 @@ export function tLabel(label: string): string {
 }
 
 export function getLocale(): LanguageCode {
-  return current
+  return useLocaleStore.getState().locale
 }
 
 type LocaleStore = {
   preference: LanguagePreference
   locale: LanguageCode
-  setPreference: (preference: LanguagePreference) => void
+  catalog: Catalog
+  setPreference: (preference: LanguagePreference) => Promise<boolean>
 }
+
+// A slower import must not overwrite a newer choice or get saved by the picker.
+let latestRequest = 0
 
 export const useLocaleStore = create<LocaleStore>((set) => ({
   preference: "system",
-  locale: current,
-  setPreference: (preference) => {
-    current = resolveLanguage(preference)
-    if (typeof document !== "undefined") document.documentElement.lang = current
-    set({ preference, locale: current })
+  locale: "en-US",
+  catalog: english,
+  setPreference: async (preference) => {
+    const request = ++latestRequest
+    const locale = resolveLanguage(preference)
+    const language = LANGUAGES.find((l) => l.code === locale)!
+    let catalog: Catalog
+    try {
+      catalog = await language.load()
+    } catch (error) {
+      console.error(`Failed to load translations for ${locale}:`, error)
+      return false
+    }
+    if (request !== latestRequest) return false
+    if (typeof document !== "undefined") document.documentElement.lang = locale
+    set({ preference, locale, catalog })
+    return true
   },
 }))

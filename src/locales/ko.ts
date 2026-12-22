@@ -1,6 +1,8 @@
 import type { Messages } from "@/locales/en"
 
-export const ko: Messages = {
+export { default as pluginErrors } from "./plugin-errors/ko-KR"
+
+export const messages: Messages = {
   "banked.available": "{count}회 사용 가능",
   "banked.expiresIn": "리셋 {count}회가 {time} 후 만료됩니다",
   "banked.unknownExpiry": "리셋 {count}회: 만료일 알 수 없음",

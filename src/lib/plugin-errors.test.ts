@@ -199,15 +199,16 @@ describe("translatePluginError", () => {
     for (const [message, key] of FIXTURES) expect(firstMatch(message), message).toBe(key)
   })
 
-  it("rebuilds the exact English message in en-US", () => {
-    useLocaleStore.getState().setPreference("en-US")
+  it("rebuilds the exact English message in en-US", async () => {
+    await useLocaleStore.getState().setPreference("en-US")
     for (const [message] of FIXTURES) expect(translatePluginError(message)).toBe(message)
   })
 
-  it("translates every known message in every other locale", () => {
+  it("translates every known message in every other locale", async () => {
     for (const { code } of LANGUAGES) {
       if (code === "en-US") continue
-      useLocaleStore.getState().setPreference(code)
+      expect(await useLocaleStore.getState().setPreference(code)).toBe(true)
+      expect(useLocaleStore.getState().catalog.pluginErrors).toBe(DICTS[code])
       for (const [message] of FIXTURES) {
         const out = translatePluginError(message)
         expect(out, `${code}: ${message}`).not.toBe(message)
@@ -216,8 +217,8 @@ describe("translatePluginError", () => {
     }
   })
 
-  it("substitutes captures", () => {
-    useLocaleStore.getState().setPreference("tr-TR")
+  it("substitutes captures", async () => {
+    await useLocaleStore.getState().setPreference("tr-TR")
     expect(translatePluginError("Not logged in. Run `kimi login` to authenticate.")).toBe(
       "Oturum açılmadı. Kimlik doğrulaması için `kimi login` komutunu çalıştırın.",
     )
@@ -236,8 +237,8 @@ describe("translatePluginError", () => {
     expect(translatePluginError("probe timed out after 15s")).toBe("Veri sorgusu 15s sonra zaman aşımına uğradı")
   })
 
-  it("passes unknown messages through unchanged", () => {
-    useLocaleStore.getState().setPreference("tr-TR")
+  it("passes unknown messages through unchanged", async () => {
+    await useLocaleStore.getState().setPreference("tr-TR")
     expect(translatePluginError("quota exceeded for org")).toBe("quota exceeded for org")
     expect(translatePluginError("")).toBe("")
   })

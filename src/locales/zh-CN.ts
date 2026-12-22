@@ -1,6 +1,8 @@
 import type { Messages } from "@/locales/en"
 
-export const zhCN: Messages = {
+export { default as pluginErrors } from "./plugin-errors/zh-CN"
+
+export const messages: Messages = {
   "banked.available": "{count} 次可用",
   "banked.expiresIn": "{count} 次重置将在 {time} 后到期",
   "banked.unknownExpiry": "{count} 次重置：到期时间未知",

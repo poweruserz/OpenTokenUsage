@@ -1,6 +1,8 @@
 import type { Messages } from "@/locales/en"
 
-export const fr: Messages = {
+export { default as pluginErrors } from "./plugin-errors/fr-FR"
+
+export const messages: Messages = {
   "banked.available": "{count} disponibles",
   "banked.expiresIn": "{count} réinitialisation(s) expirent dans {time}",
   "banked.unknownExpiry": "{count} réinitialisation(s) : expiration inconnue",

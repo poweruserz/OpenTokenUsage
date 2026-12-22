@@ -1,6 +1,8 @@
 import type { Messages } from "@/locales/en"
 
-export const ja: Messages = {
+export { default as pluginErrors } from "./plugin-errors/ja-JP"
+
+export const messages: Messages = {
   "banked.available": "{count} 回利用可能",
   "banked.expiresIn": "{count} 回分のリセットはあと {time} で期限切れ",
   "banked.unknownExpiry": "{count} 回分のリセット：有効期限不明",

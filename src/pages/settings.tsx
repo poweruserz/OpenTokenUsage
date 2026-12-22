@@ -412,8 +412,8 @@ function LanguageSection() {
   const setPreference = useLocaleStore((state) => state.setPreference);
   const systemLanguage = LANGUAGES.find((l) => l.code === resolveLanguage("system"));
 
-  const handleChange = (value: LanguagePreference) => {
-    setPreference(value);
+  const handleChange = async (value: LanguagePreference) => {
+    if (!(await setPreference(value))) return;
     void saveLanguage(value).catch((error) => {
       console.error("Failed to save language:", error);
     });
