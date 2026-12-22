@@ -143,7 +143,7 @@ Smart polls reuse successful local token-history scans for up to 15 minutes; man
 - [**Antigravity**](docs/providers/antigravity.md) / Gemini and Claude models, session and weekly
 - [**Claude**](docs/providers/claude.md) / session, weekly, Fable, extra usage, rate limit resets, local token usage (ccusage)
 - [**Codebuff**](docs/providers/codebuff.md) / credits, weekly limit
-- [**Codex**](docs/providers/codex.md) / session, weekly, reviews, credits, banked resets with expiry countdowns
+- [**Codex**](docs/providers/codex.md) / session, weekly, reviews, personal and workspace credits, banked resets with expiry countdowns
 - [**Copilot**](docs/providers/copilot.md) / credits, extra usage, chat, completions
 - [**Custom balances**](docs/providers/custom-balance.md) / New API, One API, Sub2API or your own endpoint (set up in Settings)
 - [**Cursor**](docs/providers/cursor.md) / credits, total usage, requests, auto usage, API usage, Grok Bot, on-demand, bonus spend, CLI auth

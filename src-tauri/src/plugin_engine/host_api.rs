@@ -289,8 +289,17 @@ fn redact_value(value: &str) -> String {
     }
 }
 
-/// Redact sensitive query parameters in URL
+const CODEX_BALANCE_LOG_URL: &str =
+    "https://chatgpt.com/backend-api/accounts/[REDACTED]/remaining_balance";
+
+/// Omit the workspace identifier in the path, as well as sensitive query parameters.
 fn redact_url(url: &str) -> String {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    if path.starts_with("https://chatgpt.com/backend-api/accounts/")
+        && path.ends_with("/remaining_balance")
+    {
+        return CODEX_BALANCE_LOG_URL.to_string();
+    }
     let sensitive_params = [
         "key",
         "api_key",
@@ -343,6 +352,14 @@ fn redact_url(url: &str) -> String {
 /// reqwest's error text embeds the full URL; plugins log it, so its query values must be redacted too.
 fn request_error_message(err: reqwest::Error, url: &str) -> String {
     format!("{} ({})", err.without_url(), redact_url(url))
+}
+
+fn redact_http_body(redacted_url: &str, body: &str) -> String {
+    // The balance endpoint may echo the workspace ID in error responses.
+    if redacted_url == CODEX_BALANCE_LOG_URL {
+        return "[REDACTED]".to_string();
+    }
+    redact_body(body)
 }
 
 /// Redact sensitive patterns in response body for logging
@@ -1145,9 +1162,10 @@ fn inject_http<'js>(
                 let method_str = req.method.as_deref().unwrap_or("GET");
                 let redacted_url = redact_url(&req.url);
 
+                // Gate keys are persisted. Keep workspace IDs out of them too.
                 let gate_scope = req.gate_scope.as_deref();
                 if let Some(wait) =
-                    super::http_gate::remaining(&pid, &req.url, gate_scope, Instant::now())
+                    super::http_gate::remaining(&pid, &redacted_url, gate_scope, Instant::now())
                 {
                     let secs = wait.as_secs() + u64::from(wait.subsec_nanos() > 0);
                     log::info!(
@@ -1253,7 +1271,7 @@ fn inject_http<'js>(
                 if status == 429 {
                     let wait = super::http_gate::record_429(
                         &pid,
-                        &req.url,
+                        &redacted_url,
                         gate_scope,
                         resp_headers.get("retry-after").map(String::as_str),
                         Instant::now(),
@@ -1266,13 +1284,13 @@ fn inject_http<'js>(
                         wait.as_secs()
                     );
                 } else if (200..300).contains(&status) {
-                    super::http_gate::record_success(&pid, &req.url, gate_scope);
+                    super::http_gate::record_success(&pid, &redacted_url, gate_scope);
                 }
                 let body = read_body_capped(response)
                     .map_err(|e| Exception::throw_message(&ctx_inner, &e))?;
 
                 // Redact BEFORE truncation to ensure sensitive values are caught while intact
-                let redacted_body = redact_body(&body);
+                let redacted_body = redact_http_body(&redacted_url, &body);
                 let body_preview = if redacted_body.len() > 500 {
                     // UTF-8 safe truncation: find valid char boundary at or before 500
                     let truncated: String = redacted_body
@@ -4155,6 +4173,21 @@ mod tests {
     fn redact_value_shows_first_and_last_four() {
         assert_eq!(redact_value("sk-1234567890abcdef"), "sk-1...cdef");
         assert_eq!(redact_value("short"), "[REDACTED]");
+    }
+
+    #[test]
+    fn codex_balance_hides_workspace_path_and_response() {
+        let url = redact_url(
+            "https://chatgpt.com/backend-api/accounts/work%2F123/remaining_balance?token=secret",
+        );
+        assert_eq!(url, CODEX_BALANCE_LOG_URL);
+        for body in [r#"{"balance":"137.59"}"#, "Access denied for work/123"] {
+            assert_eq!(redact_http_body(&url, body), "[REDACTED]");
+        }
+        let usage = "https://chatgpt.com/backend-api/wham/usage";
+        assert_eq!(redact_url(usage), usage);
+        let body = r#"{"used_percent":42}"#;
+        assert_eq!(redact_http_body(usage, body), body);
     }
 
     #[test]
