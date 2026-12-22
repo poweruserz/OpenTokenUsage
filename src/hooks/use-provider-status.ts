@@ -11,7 +11,7 @@ const POLL_MS = 5 * 60_000
 
 /** Vendor status page state; polled while mounted (the host caches for 5 min). */
 export function useProviderStatus(pluginId: string, hasStatusPage: boolean): ProviderStatus | null {
-  const [status, setStatus] = useState<ProviderStatus | null>(null)
+  const [read, setRead] = useState<{ pluginId: string; status: ProviderStatus | null } | null>(null)
 
   useEffect(() => {
     if (!hasStatusPage) return
@@ -19,7 +19,7 @@ export function useProviderStatus(pluginId: string, hasStatusPage: boolean): Pro
     const load = () => {
       invoke<ProviderStatus | null>("get_provider_status", { pluginId })
         .then((next) => {
-          if (!cancelled) setStatus(next)
+          if (!cancelled) setRead({ pluginId, status: next })
         })
         // Offline / page down is expected; keep the last known status.
         .catch((e) => console.warn(`status check failed for ${pluginId}:`, e))
@@ -32,5 +32,5 @@ export function useProviderStatus(pluginId: string, hasStatusPage: boolean): Pro
     }
   }, [pluginId, hasStatusPage])
 
-  return hasStatusPage ? status : null
+  return hasStatusPage && read?.pluginId === pluginId ? read.status : null
 }
