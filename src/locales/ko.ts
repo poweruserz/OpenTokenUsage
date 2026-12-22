@@ -28,6 +28,7 @@ export const ko: Messages = {
   "nav.home": "홈",
   "nav.help": "도움말",
   "nav.settings": "설정",
+  "settings.loadFailed": "설정을 불러오지 못했습니다.",
   "nav.refreshUsage": "사용량 새로 고침",
   "nav.disablePlugin": "플러그인 사용 안 함",
   "nav.inspect": "요소 검사",

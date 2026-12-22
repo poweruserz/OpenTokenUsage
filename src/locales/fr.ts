@@ -28,6 +28,7 @@ export const fr: Messages = {
   "nav.home": "Accueil",
   "nav.help": "Aide",
   "nav.settings": "Paramètres",
+  "settings.loadFailed": "Impossible de charger les paramètres.",
   "nav.refreshUsage": "Actualiser l'utilisation",
   "nav.disablePlugin": "Désactiver le plug-in",
   "nav.inspect": "Inspecter l'élément",

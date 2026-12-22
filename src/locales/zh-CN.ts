@@ -28,6 +28,7 @@ export const zhCN: Messages = {
   "nav.home": "主页",
   "nav.help": "帮助",
   "nav.settings": "设置",
+  "settings.loadFailed": "无法加载设置。",
   "nav.refreshUsage": "刷新用量",
   "nav.disablePlugin": "禁用插件",
   "nav.inspect": "检查元素",

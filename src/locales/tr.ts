@@ -28,6 +28,7 @@ export const tr: Messages = {
   "nav.home": "Ana sayfa",
   "nav.help": "Yardım",
   "nav.settings": "Ayarlar",
+  "settings.loadFailed": "Ayarlar yüklenemedi.",
   "nav.refreshUsage": "Kullanımı yenile",
   "nav.disablePlugin": "Eklentiyi devre dışı bırak",
   "nav.inspect": "Öğeyi incele",

@@ -1,7 +1,7 @@
 import { useShallow } from "zustand/react/shallow"
 import { OverviewPage } from "@/pages/overview"
 import { ProviderDetailPage } from "@/pages/provider-detail"
-import { SettingsPage } from "@/pages/settings"
+import { t } from "@/lib/i18n"
 import type { DisplayPluginState } from "@/hooks/app/use-app-plugin-views"
 import type { SettingsPluginState } from "@/hooks/app/use-settings-plugin-list"
 import type { TraySettingsPreview } from "@/hooks/app/use-tray-icon"
@@ -68,9 +68,10 @@ export function AppContent({
   onGlobalShortcutChange,
   onStartOnLoginChange,
 }: AppContentProps) {
-  const { activeView } = useAppUiStore(
+  const { activeView, SettingsPage } = useAppUiStore(
     useShallow((state) => ({
       activeView: state.activeView,
+      SettingsPage: state.settingsPage,
     }))
   )
 
@@ -120,6 +121,9 @@ export function AppContent({
   }
 
   if (activeView === "settings") {
+    if (!SettingsPage) {
+      return <p role="alert" className="py-3 text-destructive">{t("settings.loadFailed")}</p>
+    }
     return (
       <SettingsPage
         plugins={settingsPlugins}
