@@ -397,7 +397,7 @@ describe("codex plugin", () => {
     })
   })
 
-  it("uses zero credits from the response body when the account has no credits", async () => {
+  it("shows no credits row when the account has no credits", async () => {
     const ctx = makeCtx()
     ctx.host.fs.writeText("~/.codex/auth.json", JSON.stringify({
       tokens: { access_token: "token" },
@@ -437,8 +437,7 @@ describe("codex plugin", () => {
     const plugin = await loadPlugin()
     const result = plugin.probe(ctx)
     const credits = result.lines.find((line) => line.label === "Credits")
-    expect(credits).toBeTruthy()
-    expect(credits.value).toBe("$0.00 · 0 credits")
+    expect(credits).toBeUndefined()
   })
 
   it("shows credit balances above 1000 without a fake cap", async () => {
