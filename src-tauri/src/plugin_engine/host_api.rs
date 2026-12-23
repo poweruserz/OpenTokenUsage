@@ -932,6 +932,12 @@ fn classify_agy_output(exited_ok: bool, stdout: &str, stderr: &str) -> AgyCliRes
     }
 }
 
+/// The error can hold the path `agy` was run from, and with it the Windows user name.
+fn agy_failure_log(err: &std::io::Error) -> String {
+    redact_log_message(&format!("[plugin:antigravity] agy usage failed: {err}"))
+}
+
+/// `timeout` covers all of it, the wait for the last output included.
 fn run_agy_usage_json(timeout: Duration) -> AgyCliResult {
     let mut candidates: Vec<String> = vec!["agy".to_string()];
     #[cfg(windows)]
@@ -948,7 +954,7 @@ fn run_agy_usage_json(timeout: Duration) -> AgyCliResult {
             .args(["usage", "--json"])
             .stdin(std::process::Stdio::null())
             .stderr(std::process::Stdio::piped());
-        match captured_output_with_timeout(&mut command, timeout) {
+        match captured_output_with_timeout(&mut command, timeout.saturating_sub(PIPE_GRACE)) {
             Ok(output) => {
                 if !output.status.success() {
                     log::info!(
@@ -964,7 +970,7 @@ fn run_agy_usage_json(timeout: Duration) -> AgyCliResult {
             }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
             Err(err) => {
-                log::warn!("[plugin:antigravity] agy usage failed: {}", err);
+                log::warn!("{}", agy_failure_log(&err));
                 return AgyCliResult::Failed { auth_failed: false };
             }
         }
@@ -1849,41 +1855,86 @@ pub(crate) fn output_with_timeout(
     captured_output_with_timeout(command.stderr(std::process::Stdio::null()), timeout)
 }
 
-/// `output_with_timeout` with the caller's own stderr: kept when it is piped.
+/// How long a child that exited right at its limit gets for its last output to be read.
+const PIPE_GRACE: Duration = Duration::from_millis(500);
+
+/// What a child wrote to one of its pipes, read on a thread of its own: a full pipe would stall it.
+struct PipeOutput {
+    read: std::sync::Arc<Mutex<Vec<u8>>>,
+    /// Disconnects once the pipe closes.
+    closed: std::sync::mpsc::Receiver<()>,
+}
+
+impl PipeOutput {
+    fn drain(pipe: Option<impl std::io::Read + Send + 'static>) -> Self {
+        let read = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let (open, closed) = std::sync::mpsc::channel();
+        if let Some(mut pipe) = pipe {
+            // Weak: output nobody waits for anymore is dropped, not collected.
+            let kept = std::sync::Arc::downgrade(&read);
+            std::thread::spawn(move || {
+                let _open: std::sync::mpsc::Sender<()> = open;
+                let mut chunk = [0; 8192];
+                loop {
+                    match pipe.read(&mut chunk) {
+                        Ok(0) => break,
+                        Ok(len) => {
+                            if let Some(kept) = kept.upgrade() {
+                                kept.lock()
+                                    .unwrap_or_else(|e| e.into_inner())
+                                    .extend_from_slice(&chunk[..len]);
+                            }
+                        }
+                        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                        Err(_) => break,
+                    }
+                }
+            });
+        }
+        Self { read, closed }
+    }
+
+    /// Everything up to the pipe's end, or what was read by `until` when something keeps it open.
+    fn collect(self, until: Instant) -> Vec<u8> {
+        let _ = self
+            .closed
+            .recv_timeout(until.saturating_duration_since(Instant::now()));
+        std::mem::take(&mut *self.read.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+}
+
+fn timed_out_error(program: &str, timeout: Duration) -> std::io::Error {
+    std::io::Error::new(
+        std::io::ErrorKind::TimedOut,
+        format!("{program} timed out after {}s", timeout.as_secs()),
+    )
+}
+
+/// `output_with_timeout` with the caller's own stderr: kept when it is piped. A process the child
+/// left behind can hold its pipes open, so the wait for them ends at `timeout` too, or `PIPE_GRACE`
+/// after an exit just before it.
 fn captured_output_with_timeout(
     command: &mut Command,
     timeout: Duration,
 ) -> std::io::Result<std::process::Output> {
-    fn drain(pipe: Option<impl std::io::Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
-        std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut pipe) = pipe {
-                let _ = pipe.read_to_end(&mut buf);
-            }
-            buf
-        })
-    }
     let program = command.get_program().to_string_lossy().into_owned();
     let mut child = command.stdout(std::process::Stdio::piped()).spawn()?;
-    // Both drained while it runs: a full pipe would stall the child.
-    let stdout = drain(child.stdout.take());
-    let stderr = drain(child.stderr.take());
+    let stdout = PipeOutput::drain(child.stdout.take());
+    let stderr = PipeOutput::drain(child.stderr.take());
     let start = Instant::now();
     loop {
         if let Some(status) = child.try_wait()? {
+            let until = (start + timeout).max(Instant::now() + PIPE_GRACE);
             return Ok(std::process::Output {
                 status,
-                stdout: stdout.join().unwrap_or_default(),
-                stderr: stderr.join().unwrap_or_default(),
+                stdout: stdout.collect(until),
+                stderr: stderr.collect(until),
             });
         }
         if start.elapsed() >= timeout {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::TimedOut,
-                format!("{program} timed out after {}s", timeout.as_secs()),
-            ));
+            return Err(timed_out_error(&program, timeout));
         }
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -6345,5 +6396,39 @@ wait
         let output = output_with_timeout(&mut command(), timeout).expect("run");
         assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "out");
         assert!(output.stderr.is_empty());
+    }
+
+    #[test]
+    fn agy_timeout_log_hides_the_windows_user_name() {
+        let err = timed_out_error(
+            r"C:\Users\Jane Doe\AppData\Local\agy\bin\agy.exe",
+            Duration::from_secs(24),
+        );
+        assert_eq!(
+            agy_failure_log(&err),
+            r"[plugin:antigravity] agy usage failed: C:\Users\[USER]\AppData\Local\agy\bin\agy.exe timed out after 24s"
+        );
+    }
+
+    #[test]
+    fn a_pipe_held_after_exit_does_not_outlast_the_timeout() {
+        // The child exits at once; what it started writes a little later, then holds stdout for 45 s.
+        let mut command = silent_command(if cfg!(windows) { "cmd" } else { "sh" });
+        command.stdin(std::process::Stdio::null()).args(if cfg!(windows) {
+            ["/C", "echo out& start /b ping -n 46 127.0.0.1"]
+        } else {
+            ["-c", "echo out; (sleep 1; echo 127.0.0.1; exec sleep 44) &"]
+        });
+        let start = Instant::now();
+        let output = output_with_timeout(&mut command, Duration::from_secs(10)).expect("run");
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "waited for the held pipe ({:?})",
+            start.elapsed()
+        );
+        assert!(output.status.success());
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.starts_with("out"), "output before the exit: {stdout}");
+        assert!(stdout.contains("127.0.0.1"), "output after the exit: {stdout}");
     }
 }
