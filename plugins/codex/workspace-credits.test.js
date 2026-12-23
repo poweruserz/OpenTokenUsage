@@ -53,7 +53,8 @@ it.each([null, "", "  ", false, "invalid", [], {}])("ignores invalid balance %j 
 it.each([
   [{ has_credits: true, balance: 0 }, "$0.00 · 0 credits"],
   [{ has_credits: true, balance: "0" }, "$0.00 · 0 credits"],
-  [{ has_credits: false, balance: null }, "$0.00 · 0 credits"],
+  [{ has_credits: false, balance: null }, undefined],
+  [{ has_credits: false, balance: "3.1" }, "$0.12 · 3 credits"],
   [{ has_credits: true, balance: "3.1" }, "$0.12 · 3 credits"],
   [{ has_credits: true, unlimited: true, balance: null }, "∞"],
 ])("keeps explicit credit state %j ahead of a stale header", async (credits, expected) => {
