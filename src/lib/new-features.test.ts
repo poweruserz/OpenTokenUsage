@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { renderHook, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { hasNewFeature, NEW_FEATURES, seenAfterOpening, shownNewFeatures, useNewFeatures } from "@/lib/new-features"
+import { loadSeenNewFeatures } from "@/lib/settings"
 import { useAppUiStore } from "@/stores/app-ui-store"
 
 vi.mock("@/lib/settings", () => {
@@ -25,30 +26,32 @@ const atLeast = (version: string, floor: string) => {
 
 describe("new-feature badges", () => {
   it("badge everything until its group was opened, and only that group's features go", () => {
-    expect(shownNewFeatures([]).has("cards")).toBe(true)
-    const seen = seenAfterOpening([], "usage")
-    expect(seen).toEqual(["cards"])
-    expect(seen).not.toContain("claudeCode")
-    const shown = shownNewFeatures(seen ?? [])
-    expect(hasNewFeature(shown, "usage")).toBe(false)
-    expect(hasNewFeature(shown, "providers")).toBe(true)
+    expect(shownNewFeatures([]).has("trayClock")).toBe(true)
+    // Another group leaves the badges alone (no write).
+    expect(seenAfterOpening([], "usage")).toBeNull()
+    expect(hasNewFeature(shownNewFeatures([]), "taskbar")).toBe(true)
+    const seen = seenAfterOpening([], "taskbar")
+    expect(seen).toEqual(["trayClock", "stripToday"])
+    expect(hasNewFeature(shownNewFeatures(seen ?? []), "taskbar")).toBe(false)
     // Opening a group whose features were already seen changes nothing (no write).
-    expect(seenAfterOpening(seen ?? [], "usage")).toBeNull()
+    expect(seenAfterOpening(seen ?? [], "taskbar")).toBeNull()
   })
 
   it("a remount within one visit (a language switch) keeps the badges; leaving Settings ends the visit", async () => {
     useAppUiStore.setState({ activeView: "settings" })
-    const first = renderHook(() => useNewFeatures("usage"))
-    await waitFor(() => expect(first.result.current.shown.has("cards")).toBe(true))
+    const first = renderHook(() => useNewFeatures("taskbar"))
+    await waitFor(() => expect(first.result.current.shown.has("trayClock")).toBe(true))
     first.unmount()
-    const again = renderHook(() => useNewFeatures("usage"))
-    await waitFor(() => expect(again.result.current.shown.has("cards")).toBe(true))
+    const again = renderHook(() => useNewFeatures("taskbar"))
+    await waitFor(() => expect(again.result.current.shown.has("trayClock")).toBe(true))
     useAppUiStore.setState({ activeView: "home" })
     again.unmount()
     useAppUiStore.setState({ activeView: "settings" })
-    const next = renderHook(() => useNewFeatures("usage"))
-    await waitFor(() => expect(next.result.current.shown.has("claudeCode")).toBe(true))
-    expect(next.result.current.shown.has("cards")).toBe(false)
+    const reads = vi.mocked(loadSeenNewFeatures).mock.calls.length
+    const next = renderHook(() => useNewFeatures("taskbar"))
+    // The second read is the opened group's: by then this visit's badges are in.
+    await waitFor(() => expect(loadSeenNewFeatures).toHaveBeenCalledTimes(reads + 2))
+    expect(next.result.current.shown.size).toBe(0)
     next.unmount()
   })
 

@@ -729,7 +729,7 @@ function CardFeaturesSection() {
   const toggleTool = (id: string, on: boolean) =>
     update({ spendToolsOff: on ? features.spendToolsOff.filter((off) => off !== id) : [...features.spendToolsOff, id] });
   return (
-    <SettingsSection newFeature="cards" title={t("settings.cards.title")} description={t("settings.cards.desc")}>
+    <SettingsSection title={t("settings.cards.title")} description={t("settings.cards.desc")}>
       <div className="space-y-2">
         <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
           <Checkbox
@@ -1204,7 +1204,7 @@ export function SettingsPage({
       </TabsContent>
 
       <TabsContent value="taskbar" className="min-w-0 space-y-1">
-        <SettingsSection title={t("settings.tray.title")} description={t("settings.tray.desc")}>
+        <SettingsSection newFeature="trayClock" title={t("settings.tray.title")} description={t("settings.tray.desc")}>
           <SegmentedControl
             ariaLabel={t("settings.tray.title")}
             options={MENUBAR_ICON_STYLE_OPTIONS}

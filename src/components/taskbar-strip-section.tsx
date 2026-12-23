@@ -507,7 +507,7 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
       </SettingsSection>
 
       {(enabled || widgets.enabled) && (
-        <SettingsSection title={t("settings.stripLook.title")} description={t("settings.stripLook.desc")}>
+        <SettingsSection newFeature="stripToday" title={t("settings.stripLook.title")} description={t("settings.stripLook.desc")}>
           <div className="space-y-3">
             <div>
               <div className="text-xs text-muted-foreground mb-1">
