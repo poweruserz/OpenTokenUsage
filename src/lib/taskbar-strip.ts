@@ -27,8 +27,10 @@ export type TaskbarStripLine = {
   used?: number
   fill?: number
   label?: string
-  /** The number alone, when `text` also names the line and its reset (the followed card). */
+  /** The number alone, when `text` also names the line (a label) or its reset (the followed card). */
   value?: string
+  /** The letter "Show labels" puts before the number: H, W or T. */
+  tag?: string
 }
 
 export type TaskbarStripItem = {
@@ -245,7 +247,7 @@ export function buildTaskbarStripItems(args: {
     const mode = focused ? "both" : selected
     const tagged = (line: TaskbarStripLine, tag: string): TaskbarStripLine =>
       style.showLineLabels && tag && !focused
-        ? { ...line, value: line.text, text: tag + " " + line.text }
+        ? { ...line, tag, value: line.text, text: tag + " " + line.text }
         : line
     const usageLine = (bar: TrayPrimaryBar) => {
       const isWeekly = bar.weekly || (weekly?.weekly && bar.label === weekly.label)
