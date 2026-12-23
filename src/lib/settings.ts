@@ -925,6 +925,8 @@ export type TaskbarStripStyle = {
   lineModes: Record<string, TaskbarStripLineMode>;
   dailyShares: number[] | null;
   showLineLabels: boolean;
+  /** The time to each limit's reset after its percent: "9% · 3h 45m". */
+  showResetTime: boolean;
   showPercentSign: boolean;
   monitors: TaskbarStripMonitors;
   /** The focused window's AI tool (`foreground.rs`) goes first. */
@@ -955,6 +957,7 @@ export const DEFAULT_TASKBAR_STRIP_STYLE: TaskbarStripStyle = {
   lineModes: {},
   dailyShares: null,
   showLineLabels: false,
+  showResetTime: false,
   showPercentSign: true,
   monitors: "primary",
   followActive: false,
@@ -1027,6 +1030,7 @@ export function normalizeTaskbarStripStyle(value: unknown): TaskbarStripStyle {
     ),
     dailyShares: normalizeDailyShares(raw.dailyShares),
     showLineLabels: raw.showLineLabels === true,
+    showResetTime: raw.showResetTime === true,
     showPercentSign: typeof raw.showPercentSign === "boolean" ? raw.showPercentSign : d.showPercentSign,
     monitors: normalizeStripMonitors(raw.monitors),
     followActive: raw.followActive === true,

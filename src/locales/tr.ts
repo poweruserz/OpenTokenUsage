@@ -174,6 +174,7 @@ export const tr: Messages = {
 
 
   "settings.strip.tokenRate": "Dakikadaki canlı token (Claude, Codex), tepsi ipucunda da",
+  "settings.strip.showResetTime": "Her yüzdenin yanında sıfırlanmaya kalan süre",
 
 
   "settings.strip.desktopEdge": "Ekran kenarı",

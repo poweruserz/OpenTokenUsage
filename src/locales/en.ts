@@ -174,6 +174,7 @@ export const en = {
 
 
   "settings.strip.tokenRate": "Live tokens per minute (Claude, Codex), also in the tray's hover text",
+  "settings.strip.showResetTime": "Time until reset next to each percentage",
 
 
   "settings.strip.desktopEdge": "Screen edge",

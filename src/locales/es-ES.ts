@@ -174,6 +174,7 @@ export const esES: Messages = {
 
 
   "settings.strip.tokenRate": "Tokens por minuto en directo (Claude, Codex), también en el texto emergente de la bandeja",
+  "settings.strip.showResetTime": "Tiempo hasta el reinicio junto a cada porcentaje",
 
 
   "settings.strip.desktopEdge": "Borde de la pantalla",

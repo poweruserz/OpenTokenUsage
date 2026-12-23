@@ -150,7 +150,7 @@ function StripProviderRow({
           value={lineMode}
           aria-label={t("settings.strip.lineMode", { name })}
           onChange={(e) => onLineModeChange(id, e.target.value as TaskbarStripLineMode)}
-          className="fluent-control h-6 w-32 py-0 text-xs"
+          className="fluent-control h-6 w-44 py-0 text-xs"
         >
           {(Object.keys(LINE_MODE_LABELS) as TaskbarStripLineMode[])
             .filter((mode) => hasWeekly || (mode !== "daily" && mode !== "sessionDaily"))
@@ -561,6 +561,9 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
             </CheckRow>
             <CheckRow checked={style.tokenRate} onChange={(tokenRate) => update({ tokenRate })}>
               {t("settings.strip.tokenRate")}
+            </CheckRow>
+            <CheckRow checked={style.showResetTime} onChange={(showResetTime) => update({ showResetTime })}>
+              {t("settings.strip.showResetTime")}
             </CheckRow>
 
             <div className="flex gap-2">

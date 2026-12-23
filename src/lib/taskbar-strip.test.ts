@@ -164,6 +164,41 @@ describe("buildTaskbarStripItems", () => {
     })
   })
 
+  it("adds the time to each limit's reset when asked, and keeps the number alone as the value", () => {
+    const nowMs = Date.UTC(2026, 0, 5)
+    const progress = (label: string, used: number, resetsInMs?: number) => ({
+      type: "progress" as const, label, used, limit: 100, format: { kind: "percent" as const },
+      ...(resetsInMs === undefined ? {} : { resetsAt: new Date(nowMs + resetsInMs).toISOString() }),
+    })
+    const lines = (patch: Partial<TaskbarStripStyle>, weeklyResetsInMs?: number) =>
+      buildTaskbarStripItems({
+        order: ["claude"], pluginsMeta, nowMs,
+        pluginStates: {
+          claude: {
+            data: {
+              providerId: "claude", displayName: "Claude", iconUrl: "",
+              lines: [progress("Session", 9, 13_500_000), progress("Weekly", 17, weeklyResetsInMs)],
+            },
+          },
+        },
+        primaryBars: [{ id: "claude", fraction: 0.09, label: "Session" }],
+        weeklyBars: [{ id: "claude", fraction: 0.17, label: "Weekly", weekly: true }],
+        onLightTaskbar: false, logoColors: true, displayMode: "used", rates: { claude: "98K/min" },
+        style: style(patch),
+      })[0]!.lines
+    const texts = (...args: Parameters<typeof lines>) => lines(...args).map((line) => line.text)
+    const week = 475_200_000 // 5 d 12 h
+    expect(texts({}, week)).toEqual(["9% · 98K/min", "17%"])
+    expect(texts({ showResetTime: true }, week)).toEqual(["9% · 3h 45m · 98K/min", "17% · 5d 12h"])
+    expect(texts({ showResetTime: true, showLineLabels: true }, week)).toEqual(["H 9% · 3h 45m · 98K/min", "W 17% · 5d 12h"])
+    expect(lines({ showResetTime: true, showLineLabels: true }, week).map((line) => line.value)).toEqual(["9%", "17%"])
+    // No reset time, or one that has passed: the number alone.
+    expect(texts({ showResetTime: true })[1]).toBe("17%")
+    expect(texts({ showResetTime: true }, -1000)[1]).toBe("17%")
+    expect(normalizeTaskbarStripStyle({ showResetTime: true }).showResetTime).toBe(true)
+    expect(normalizeTaskbarStripStyle({ showResetTime: "yes" }).showResetTime).toBe(false)
+  })
+
   it("shows session, weekly or both per provider, and can drop the % sign", () => {
     const texts = (patch: Partial<TaskbarStripStyle>) => build({ colorMode: "off", ...patch })[0]!.lines.map((line) => line.text)
     expect(texts({ lineModes: { claude: "session" } })).toEqual(["58%"])

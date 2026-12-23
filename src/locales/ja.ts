@@ -174,6 +174,7 @@ export const ja: Messages = {
 
 
   "settings.strip.tokenRate": "1 分あたりのライブ トークン数 (Claude、Codex)。トレイのヒントにも表示",
+  "settings.strip.showResetTime": "各パーセントの横にリセットまでの時間を表示",
 
 
   "settings.strip.desktopEdge": "画面の端",

@@ -174,6 +174,7 @@ export const zhCN: Messages = {
 
 
   "settings.strip.tokenRate": "每分钟实时令牌数（Claude、Codex），托盘悬停提示中也会显示",
+  "settings.strip.showResetTime": "在每个百分比旁显示距重置的时间",
 
 
   "settings.strip.desktopEdge": "屏幕边缘",

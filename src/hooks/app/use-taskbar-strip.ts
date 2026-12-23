@@ -71,9 +71,9 @@ export function useTaskbarStrip(args: {
   // Money is written in the app language's style: a language change redraws it.
   const locale = useLocaleStore((state) => state.locale)
   const showingRef = useRef(false)
-  // A followed card shows its time to reset: draw again every minute while one does.
+  // Times to reset and the daily budget move with the clock: draw again every minute while one shows.
   const now = useNowTicker({
-    enabled: enabled && (focus !== null || Object.values(style.lineModes).some((mode) => mode === "daily" || mode === "sessionDaily")),
+    enabled: enabled && (focus !== null || style.showResetTime || Object.values(style.lineModes).some((mode) => mode === "daily" || mode === "sessionDaily")),
     intervalMs: 60_000,
     pauseWhenHidden: false,
   })

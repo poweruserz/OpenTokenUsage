@@ -27,7 +27,7 @@ export type TaskbarStripLine = {
   used?: number
   fill?: number
   label?: string
-  /** The number alone, when `text` also names the line (a label) or its reset (the followed card). */
+  /** The number alone, when `text` can also hold the line's name or label, or its time to reset. */
   value?: string
   /** The letter "Show labels" puts before the number: H, W or T. */
   tag?: string
@@ -228,12 +228,10 @@ export function buildTaskbarStripItems(args: {
     return style.showPercentSign ? percent : percent.replace(/%$/, "")
   }
   const nowMs = args.nowMs ?? Date.now()
-  // The followed card in detail: "Weekly 41% · 3d 4h", as TaskbarQuota's active tile reads.
-  const detailText = (id: string, bar: TrayPrimaryBar | undefined) => {
-    const line = pluginStates[id]?.data?.lines.find((entry) => entry.type === "progress" && entry.label === bar?.label)
+  const withResetTime = (shown: string, id: string, bar: TrayPrimaryBar) => {
+    const line = pluginStates[id]?.data?.lines.find((entry) => entry.type === "progress" && entry.label === bar.label)
     const resetsAtMs = line?.type === "progress" && line.resetsAt ? Date.parse(line.resetsAt) : Number.NaN
     const left = Number.isFinite(resetsAtMs) ? formatCompactDuration(resetsAtMs - nowMs) : null
-    const shown = bar?.label ? `${tLabel(bar.label)} ${text(bar)}` : text(bar)
     return left ? `${shown} · ${left}` : shown
   }
   const percentLines = (primary: TrayPrimaryBar) => {
@@ -247,14 +245,17 @@ export function buildTaskbarStripItems(args: {
     const mode = focused ? "both" : selected
     const tagged = (line: TaskbarStripLine, tag: string): TaskbarStripLine =>
       style.showLineLabels && tag && !focused
-        ? { ...line, tag, value: line.text, text: tag + " " + line.text }
+        ? { ...line, tag, value: line.value ?? line.text, text: tag + " " + line.text }
         : line
     const usageLine = (bar: TrayPrimaryBar) => {
       const isWeekly = bar.weekly || (weekly?.weekly && bar.label === weekly.label)
       const tag = isWeekly ? "W" : bar.label === "Session" ? "H" : ""
+      // The followed card in detail: "Weekly 41% · 3d 4h", as TaskbarQuota's active tile reads.
+      const shown = focused && bar.label ? `${tLabel(bar.label)} ${text(bar)}` : text(bar)
+      const timed = focused || style.showResetTime
       return tagged({
-        text: focused ? detailText(primary.id, bar) : text(bar),
-        ...(focused ? { value: text(bar) } : {}),
+        text: timed ? withResetTime(shown, primary.id, bar) : shown,
+        ...(timed ? { value: text(bar) } : {}),
         color: lineColor(bar, base, style, displayMode, onLightTaskbar),
         used: typeof bar.fraction === "number" ? (displayMode === "left" ? 1 - bar.fraction : bar.fraction) : undefined,
         fill: bar.fraction,

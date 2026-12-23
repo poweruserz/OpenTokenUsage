@@ -174,6 +174,7 @@ export const fr: Messages = {
 
 
   "settings.strip.tokenRate": "Jetons par minute en direct (Claude, Codex), aussi dans l'info-bulle de la zone de notification",
+  "settings.strip.showResetTime": "Temps avant réinitialisation à côté de chaque pourcentage",
 
 
   "settings.strip.desktopEdge": "Bord de l'écran",
