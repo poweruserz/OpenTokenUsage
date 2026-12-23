@@ -342,9 +342,10 @@
   function readCreditsRemaining(ctx, resp, data, tokens) {
     const credits = data.credits
     const body = creditBalance(credits?.balance)
+    // The row is on the overview, so an account that has no credits gets none instead of a zero.
+    if (credits?.has_credits === false && !body) return null
     if (body !== null) return body
     if (credits?.unlimited === true) return null
-    if (credits?.has_credits === false) return 0
 
     const header = creditBalance(resp.headers["x-codex-credits-balance"])
     if (header !== null || credits?.has_credits !== true) return header
