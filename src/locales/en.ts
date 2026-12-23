@@ -573,7 +573,7 @@ export const en = {
   "settings.strip.everyDay": "Every day",
   "settings.strip.weekdays": "Monday to Friday",
   "settings.strip.customDays": "Custom",
-  "settings.strip.invalidShares": "Percentages must total 100% to save changes.",
+  "settings.strip.invalidShares": "Use whole percentages that total 100% to save changes.",
   "settings.strip.sessionDaily": "Session + Today",
   "settings.strip.showLineLabels": "Show labels (H, W, T)",
   "settings.strip.lineBoth": "Both",

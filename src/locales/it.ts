@@ -573,7 +573,7 @@ export const it: Messages = {
   "settings.strip.everyDay": "Tutti i giorni",
   "settings.strip.weekdays": "Da lunedì a venerdì",
   "settings.strip.customDays": "Personalizzato",
-  "settings.strip.invalidShares": "Per salvare, il totale deve essere del 100%.",
+  "settings.strip.invalidShares": "Per salvare, usa percentuali intere con un totale del 100%.",
   "settings.strip.sessionDaily": "Sessione + Oggi",
   "settings.strip.showLineLabels": "Mostra etichette (H, W, T)",
   "settings.strip.lineBoth": "Entrambi",

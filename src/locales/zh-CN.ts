@@ -573,7 +573,7 @@ export const zhCN: Messages = {
   "settings.strip.everyDay": "每天",
   "settings.strip.weekdays": "周一至周五",
   "settings.strip.customDays": "自定义",
-  "settings.strip.invalidShares": "总和必须为 100% 才能保存更改。",
+  "settings.strip.invalidShares": "请输入总和为 100% 的整数百分比以保存更改。",
   "settings.strip.sessionDaily": "会话 + 今天",
   "settings.strip.showLineLabels": "显示标签 (H, W, T)",
   "settings.strip.lineBoth": "两者",

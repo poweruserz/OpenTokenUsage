@@ -573,7 +573,7 @@ export const ptBR: Messages = {
   "settings.strip.everyDay": "Todos os dias",
   "settings.strip.weekdays": "Segunda a sexta",
   "settings.strip.customDays": "Personalizado",
-  "settings.strip.invalidShares": "A soma deve ser 100% para salvar as alterações.",
+  "settings.strip.invalidShares": "Use porcentagens inteiras que somem 100% para salvar as alterações.",
   "settings.strip.sessionDaily": "Sessão + Hoje",
   "settings.strip.showLineLabels": "Mostrar rótulos (H, W, T)",
   "settings.strip.lineBoth": "Ambos",

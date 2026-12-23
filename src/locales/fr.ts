@@ -573,7 +573,7 @@ export const fr: Messages = {
   "settings.strip.everyDay": "Tous les jours",
   "settings.strip.weekdays": "Du lundi au vendredi",
   "settings.strip.customDays": "Personnalisé",
-  "settings.strip.invalidShares": "Le total doit être de 100 % pour enregistrer les modifications.",
+  "settings.strip.invalidShares": "Utilisez des pourcentages entiers dont le total est de 100 % pour enregistrer les modifications.",
   "settings.strip.sessionDaily": "Session + Aujourd'hui",
   "settings.strip.showLineLabels": "Afficher les libellés (H, W, T)",
   "settings.strip.lineBoth": "Les deux",

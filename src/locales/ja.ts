@@ -573,7 +573,7 @@ export const ja: Messages = {
   "settings.strip.everyDay": "毎日",
   "settings.strip.weekdays": "月曜から金曜",
   "settings.strip.customDays": "カスタム",
-  "settings.strip.invalidShares": "保存するには合計を100%にしてください。",
+  "settings.strip.invalidShares": "保存するには、合計が100%になる整数を入力してください。",
   "settings.strip.sessionDaily": "セッション + 今日",
   "settings.strip.showLineLabels": "ラベルを表示 (H, W, T)",
   "settings.strip.lineBoth": "両方",

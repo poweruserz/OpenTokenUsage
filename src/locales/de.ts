@@ -573,7 +573,7 @@ export const de: Messages = {
   "settings.strip.everyDay": "Jeden Tag",
   "settings.strip.weekdays": "Montag bis Freitag",
   "settings.strip.customDays": "Benutzerdefiniert",
-  "settings.strip.invalidShares": "Zum Speichern muss die Summe 100 % betragen.",
+  "settings.strip.invalidShares": "Zum Speichern ganze Prozentwerte eingeben, die zusammen 100 % ergeben.",
   "settings.strip.sessionDaily": "Sitzung + Heute",
   "settings.strip.showLineLabels": "Kürzel anzeigen (H, W, T)",
   "settings.strip.lineBoth": "Beide",

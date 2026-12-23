@@ -239,7 +239,8 @@ export function buildTaskbarStripItems(args: {
     const hasWeekly = weekly?.weekly === true && weekly.label !== primary.label
     // Followed, and Settings wants it in detail (else it only goes first).
     const selected = style.lineModes[primary.id] ?? "both"
-    const daily = selected === "daily" || selected === "sessionDaily"
+    // Without a weekly line there is no daily share of it: the provider shows what it has.
+    const daily = weekly?.weekly === true && (selected === "daily" || selected === "sessionDaily")
     const focused = !daily && primary.id === args.focusId && style.followDetail
     const mode = focused ? "both" : selected
     const tagged = (line: TaskbarStripLine, tag: string): TaskbarStripLine =>
@@ -263,17 +264,18 @@ export function buildTaskbarStripItems(args: {
         (line) => line.type === "progress" && weekly?.weekly && line.label === weekly.label
       )
       const budget = dailyBudget(metric, nowMs, style.dailyShares)
-      const lines = selected === "sessionDaily" && primary.label === "Session" ? [usageLine(primary)] : []
+      const lines = selected === "sessionDaily" && hasWeekly ? [usageLine(primary)] : []
       let today: TaskbarStripLine = { text: "--", label: "Today", color: base }
       if (budget) {
         const { left, allowance } = budget
         const percent = String(Math.round(left * 100))
-        const fill = allowance ? Math.min(1, left / allowance) : 0
+        // A 0% day has nothing to use up: no usage color, and no rise when it begins.
+        const share = allowance ? Math.min(1, left / allowance) : undefined
         today = {
           label: "Today",
           text: style.showPercentSign ? percent + "%" : percent,
-          used: 1 - fill,
-          color: lineColor({ id: primary.id, fraction: fill }, base, style, "left", onLightTaskbar),
+          used: share === undefined ? undefined : 1 - share,
+          color: lineColor({ id: primary.id, fraction: share }, base, style, "left", onLightTaskbar),
         }
       }
       return [...lines, tagged(today, "T")]

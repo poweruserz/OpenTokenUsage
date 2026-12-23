@@ -29,6 +29,21 @@ describe("dailyBudget", () => {
     expect(dailyBudgetLeft(data, reset - 1, shares)).toBe(1)
   })
 
+  it("keeps the weekday when the reset time moves by milliseconds around midnight", () => {
+    const midnight = new Date(2026, 0, 12).getTime() // Monday
+    for (const jitter of [-181, 0, 120]) {
+      const moved = { ...weekly, resetsAt: new Date(midnight + jitter).toISOString() }
+      expect(dailyBudgetLeft(moved, new Date(2026, 0, 5, 10).getTime(), WEEKDAYS)).toBe(0.2) // Monday
+      expect(dailyBudget(moved, new Date(2026, 0, 10, 10).getTime(), WEEKDAYS)?.allowance).toBe(0) // Saturday
+    }
+  })
+
+  it("counts a day as the weekday that holds most of it", () => {
+    const evening = { ...weekly, resetsAt: new Date(2026, 0, 11, 18).toISOString() } // Sunday 18:00
+    expect(dailyBudgetLeft(evening, new Date(2026, 0, 5, 10).getTime(), WEEKDAYS)).toBe(0.2) // Monday
+    expect(dailyBudget(evening, new Date(2026, 0, 10, 10).getTime(), WEEKDAYS)?.allowance).toBe(0) // Saturday
+  })
+
   it("only accepts seven whole nonnegative percentages totaling 100", () => {
     expect(normalizeDailyShares(WEEKDAYS)).toEqual(WEEKDAYS)
     expect(normalizeDailyShares([100])).toBeNull()
@@ -52,7 +67,8 @@ describe("dailyBudget", () => {
 
   it("rejects invalid or expired windows", () => {
     expect(dailyBudgetLeft(weekly, 7 * day)).toBeUndefined()
-    expect(dailyBudgetLeft(weekly, -1)).toBeUndefined()
+    expect(dailyBudgetLeft(weekly, -60_000)).toBeCloseTo(1 / 7) // a clock a minute behind
+    expect(dailyBudgetLeft(weekly, -600_000)).toBeUndefined()
     expect(dailyBudgetLeft({ ...weekly, resetsAt: "invalid" }, 0)).toBeUndefined()
     expect(dailyBudgetLeft({ ...weekly, periodDurationMs: day }, 0)).toBeUndefined()
     expect(dailyBudgetLeft({ ...weekly, limit: 0 }, 0)).toBeUndefined()

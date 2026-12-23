@@ -117,7 +117,9 @@ export function makeEdgeRailSvg(args: EdgeRailArgs): { svg: string; width: numbe
       // A usage color (thresholds, pace, a scale) rings the logo; else the brand's, else the logo's.
       const color = first && first.color.toLowerCase() !== text.toLowerCase() ? first.color : (rings[item.id] ?? item.logoColor)
       parts.push(`<circle cx="${center}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-opacity="0.22" stroke-width="${stroke}"/>`)
-      const fill = typeof first?.fill === "number" ? Math.min(1, Math.max(0, first.fill)) : 0
+      // "Today" has no bar, but its ring still shows what is left of the day's share.
+      const shown = first?.fill ?? (typeof first?.used === "number" ? 1 - first.used : 0)
+      const fill = Math.min(1, Math.max(0, shown))
       if (fill > 0) {
         const length = 2 * Math.PI * r
         parts.push(

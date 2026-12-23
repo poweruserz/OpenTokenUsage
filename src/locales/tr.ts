@@ -573,7 +573,7 @@ export const tr: Messages = {
   "settings.strip.everyDay": "Her gün",
   "settings.strip.weekdays": "Pazartesi–Cuma",
   "settings.strip.customDays": "Özel",
-  "settings.strip.invalidShares": "Kaydetmek için toplam %100 olmalıdır.",
+  "settings.strip.invalidShares": "Kaydetmek için toplamı %100 olan tam sayılar girin.",
   "settings.strip.sessionDaily": "Oturum + Bugün",
   "settings.strip.showLineLabels": "Etiketleri göster (H, W, T)",
   "settings.strip.lineBoth": "İkisi",

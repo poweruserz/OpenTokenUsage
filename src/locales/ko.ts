@@ -573,7 +573,7 @@ export const ko: Messages = {
   "settings.strip.everyDay": "매일",
   "settings.strip.weekdays": "월요일~금요일",
   "settings.strip.customDays": "사용자 지정",
-  "settings.strip.invalidShares": "합계가 100%여야 저장됩니다.",
+  "settings.strip.invalidShares": "합계가 100%인 정수를 입력해야 저장됩니다.",
   "settings.strip.sessionDaily": "세션 + 오늘",
   "settings.strip.showLineLabels": "라벨 표시 (H, W, T)",
   "settings.strip.lineBoth": "둘 다",
