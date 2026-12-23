@@ -14,7 +14,7 @@ const USD = { code: "USD" as const, rate: 1 }
 describe("project budgets", () => {
   it("carries the month's spend to its end at the pace so far, once a day has passed", () => {
     const start = new Date(2026, 10, 1).getTime()
-    const end = new Date(2026, 11, 1).getTime() // 30 days
+    const end = start + 30 * DAY // A local November can include an extra hour when DST ends.
     expect(monthEndForecast(10, start, end, start + 10 * DAY)).toBeCloseTo(30)
     expect(monthEndForecast(10, start, end, start + DAY / 2)).toBeNull()
     expect(monthEndForecast(10, start, end, end)).toBeNull() // a month that's over
