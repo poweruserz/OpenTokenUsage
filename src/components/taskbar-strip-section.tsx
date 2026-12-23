@@ -150,7 +150,7 @@ function StripProviderRow({
           value={lineMode}
           aria-label={t("settings.strip.lineMode", { name })}
           onChange={(e) => onLineModeChange(id, e.target.value as TaskbarStripLineMode)}
-          className="fluent-control h-6 w-32 py-0 text-xs"
+          className="fluent-control h-6 w-44 py-0 text-xs"
         >
           {(Object.keys(LINE_MODE_LABELS) as TaskbarStripLineMode[])
             .filter((mode) => hasWeekly || (mode !== "daily" && mode !== "sessionDaily"))
