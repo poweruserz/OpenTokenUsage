@@ -6,7 +6,7 @@ const loadPlugin = async () => {
   return globalThis.__openusage_plugin
 }
 
-const CLIENT_USER_AGENT = "antigravity/2.31.1 (aidev_client; os_type=windows; arch=amd64)"
+const CLIENT_USER_AGENT = "antigravity/hub/2.42.0 (aidev_client; os_type=windows; arch=amd64)"
 const OAUTH_TOKEN_KEY = "antigravityUnifiedStateSync.oauthToken"
 const OAUTH_TOKEN_SENTINEL = "oauthTokenInfoSentinelKey"
 const STATE_DB_V2 = "~/Library/Application Support/Antigravity IDE/User/globalStorage/state.vscdb"
