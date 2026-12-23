@@ -42,6 +42,15 @@ describe("makeEdgeRailSvg", () => {
     expect(draw({ items: [balance] }).svg).not.toContain("stroke-dasharray")
   })
 
+  it("writes the label letter before the number, and rings Today by what is left of its share", () => {
+    const today = { text: "T 9%", value: "9%", tag: "T", color: "#ffffff", used: 0.4, label: "Today" }
+    const { svg } = draw({ items: [item("claude", 0, "#ffffff", { lines: [today] })] })
+    expect(svg).toContain(">T 9%</text>")
+    expect(svg).toContain(`stroke-dasharray="${2 * Math.PI * 16.5 * 0.6} `)
+    const followed = { text: "Weekly 41% · 3d 4h", value: "41%", color: "#ffffff", fill: 0.41, label: "Weekly" }
+    expect(draw({ items: [item("claude", 0, "#ffffff", { lines: [followed] })] }).svg).toContain(">41%</text>")
+  })
+
   it("shows today and the rate only when given, each making the rail taller", () => {
     const plain = draw()
     const today = draw({ today: { label: "TODAY", tokens: "185.7M", money: "$509" } })
