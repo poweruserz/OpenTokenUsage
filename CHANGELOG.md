@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.10.0
+
+The taskbar strip shows how much of the week you can still use today and when each limit resets, and Antigravity's weekly limit has its own row again.
+
+### New Features
+- Taskbar strip and desktop widgets: **Today** shows how much of the weekly limit you can still use today, and **Session + Today** puts the session above it. What you save carries over to the next days. Split the week evenly, Monday to Friday, or by your own percentages, and mark the values with H, W and T (Settings → Taskbar & desktop → Strip and widget look; #123, thanks @iiroak)
+- Taskbar strip and desktop widgets: the time until reset next to each percentage, like "9% · 3h 45m" (same place, off by default; #126, thanks @valentinrabot)
+- The app icon can stay in the hidden icons menu: untick "Show the app icon next to the clock" (Settings → Taskbar & desktop; #124, thanks @iiroak)
+- Codex: the remaining credits are on the overview card, for accounts that have any (#125, thanks @foundObjects)
+- OpenCode Go: the monthly limit is on the overview card too (#122, thanks @riccorohl)
+
+### Bug Fixes
+- Antigravity: Gemini's weekly limit no longer appears as "Session", and the Weekly row is back (#128, thanks @dabinn and @iiroak)
+- Codex Business and Team: workspace credits no longer show as 0 when Codex leaves the balance out. The card asks for the workspace's balance, and shows "—" when it can't get it (#130, thanks @foundObjects)
+
 ## v0.9.3
 
 Live sessions show which model and thinking level each session runs on, Factory shows its real limits, and Antigravity's CLI stays quiet.
