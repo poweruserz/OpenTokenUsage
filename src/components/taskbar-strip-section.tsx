@@ -562,6 +562,9 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
             <CheckRow checked={style.tokenRate} onChange={(tokenRate) => update({ tokenRate })}>
               {t("settings.strip.tokenRate")}
             </CheckRow>
+            <CheckRow checked={style.showResetTime} onChange={(showResetTime) => update({ showResetTime })}>
+              {t("settings.strip.showResetTime")}
+            </CheckRow>
 
             <div className="flex gap-2">
               <label className="flex-1 text-xs text-muted-foreground">

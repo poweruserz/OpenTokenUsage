@@ -174,6 +174,7 @@ export const ptBR: Messages = {
 
 
   "settings.strip.tokenRate": "Tokens por minuto ao vivo (Claude, Codex), também na dica da bandeja",
+  "settings.strip.showResetTime": "Tempo até reiniciar ao lado de cada porcentagem",
 
 
   "settings.strip.desktopEdge": "Borda da tela",

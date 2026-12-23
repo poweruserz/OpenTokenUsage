@@ -174,6 +174,7 @@ export const it: Messages = {
 
 
   "settings.strip.tokenRate": "Token al minuto in tempo reale (Claude, Codex), anche nel suggerimento dell'area di notifica",
+  "settings.strip.showResetTime": "Tempo al reset accanto a ogni percentuale",
 
 
   "settings.strip.desktopEdge": "Bordo dello schermo",

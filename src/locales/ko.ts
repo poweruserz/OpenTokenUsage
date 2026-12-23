@@ -174,6 +174,7 @@ export const ko: Messages = {
 
 
   "settings.strip.tokenRate": "분당 실시간 토큰(Claude, Codex), 트레이 도움말에도 표시",
+  "settings.strip.showResetTime": "각 퍼센트 옆에 초기화까지 남은 시간 표시",
 
 
   "settings.strip.desktopEdge": "화면 가장자리",

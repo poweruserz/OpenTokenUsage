@@ -270,6 +270,8 @@ This file holds the project facts that are easy to get wrong.
   strip keeps to the gaps between the buttons that `taskbar_strip/uia.rs` measures every second with UI
   Automation (Windows 11's Start, Widgets and app buttons are XAML, no windows to measure), on its own
   thread because those calls wait on Explorer.
+- Time to reset (`taskbarStripStyle.showResetTime`, off by default): "9% · 3h 45m" on every session and weekly line of the
+  strip and widgets, redrawn every minute. A line's `value` keeps the number alone: the edge dock and the hover text use it.
 - Daily budget (`daily-budget.ts`, strip line modes `daily`/`sessionDaily`, `taskbarStripStyle.dailyShares`, null = 1/7 a day):
   what is left of the weekly limit for today, in weekly percentage points. A day is 24 h from the reset time (rounded to
   the minute: Claude's moves by milliseconds) and counts as the weekday that holds most of it. A 0% day has no `used`, so

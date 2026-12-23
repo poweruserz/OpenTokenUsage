@@ -174,6 +174,7 @@ export const de: Messages = {
 
 
   "settings.strip.tokenRate": "Live-Token pro Minute (Claude, Codex), auch im Hover-Text des Infobereichs",
+  "settings.strip.showResetTime": "Zeit bis zum Zurücksetzen neben jedem Prozentwert",
 
 
   "settings.strip.desktopEdge": "Bildschirmrand",
