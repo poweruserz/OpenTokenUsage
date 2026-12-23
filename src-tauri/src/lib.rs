@@ -21,6 +21,7 @@ mod setup_actions;
 mod taskbar_strip;
 mod tokscale;
 mod tray;
+mod tray_clock;
 mod usage_archive;
 mod usage_export;
 mod usage_heatmap;
@@ -635,6 +636,7 @@ pub fn run() {
             window_style::set_window_glass,
             window_style::get_accent_color,
             window_style::get_taskbar_is_light,
+            tray_clock::tray_clock_visibility,
             tray::set_tray_menu_labels,
             tray::set_provider_tray_icons,
             setup_actions::run_in_terminal,

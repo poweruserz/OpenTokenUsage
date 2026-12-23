@@ -65,7 +65,7 @@ Either way it installs for your Windows user only (`%LOCALAPPDATA%\OpenTokenUsag
 ## What It Does
 
 - **One glance.** All your AI tools in one panel that opens in the corner of the screen, from the tray or a global shortcut. Pin it above other windows, have it open where you left it, or drag its left or right edge to make it wider.
-- **Next to the clock.** The tray shows the app icon, a percent, bars, or one number or logo ring per provider.
+- **Next to the clock.** The tray shows the app icon, a percent, bars, or one number or logo ring per provider. Turn off **Show the app icon next to the clock** to keep the app icon in the hidden icons menu without changing the taskbar strip.
 - **Taskbar strip (experimental).** Provider logos with session and weekly usage right in the taskbar, in your own fonts, colors and order, on one monitor or all of them. A dot on a logo shows its agent working (green) or waiting for you (yellow).
 - **[On the desktop too](#on-your-desktop).** Widgets you drag anywhere, and a rail on the screen's edge with today's spend and live tokens per minute.
 - **Spend.** Today, yesterday and the last 30 days across Claude, Codex and other CLIs' own logs, the models you used most, and, with your plan prices set, how many times its price each plan was worth.

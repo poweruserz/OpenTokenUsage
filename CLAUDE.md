@@ -235,7 +235,10 @@ This file holds the project facts that are easy to get wrong.
   icon rejects `setIcon`, so the app icon is redrawn after it's shown again. Our icons (the app icon
   too) are promoted via `HKCU\Control Panel\NotifyIconSettings\*\IsPromoted` only when the user hasn't
   chosen yet, matched by exe file name (Program Files paths are stored as `{GUID}\OpenTokenUsage\...`),
-  retried for 30 s because Explorer writes the entry late. Explorer applies the value live.
+  retried for 30 s because Explorer writes the entry late. Explorer applies the value live. "Show the app icon next to
+  the clock" (`tray_clock.rs`, every style drawn on the app icon) reads and writes that value itself, nothing in our
+  settings: only the entry whose `InitialTooltip` is the app's name and whose path is this exe (the `{GUID}` prefix
+  resolved by its ending). No entry, or Windows 10 without the key: the checkbox isn't shown.
 - "New" badges (`new-features.ts`): a settings card added to in the last two releases names its entry
   (`<SettingsSection newFeature="…">`) and shows a slowly pulsing "New" pill, its group a dot, until that group
   was opened once (`seenNewFeatures`, per PC; the badges stay for the rest of that visit). When a release ships,
