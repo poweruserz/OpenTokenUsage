@@ -306,7 +306,7 @@
     }
   }
 
-  function fetchUsage(ctx, accessToken, accountId, url) {
+  function fetchUsage(ctx, accessToken, accountId, url, timeoutMs = 10000) {
     const headers = {
       Authorization: "Bearer " + accessToken,
       Accept: "application/json",
@@ -319,7 +319,7 @@
       method: "GET",
       url: url || USAGE_URL,
       headers,
-      timeoutMs: 10000,
+      timeoutMs,
     })
   }
 
@@ -333,15 +333,42 @@
     return Number.isFinite(n) ? n : null
   }
 
-  function readCreditsRemaining(resp, data) {
-    const credits = data && data.credits && typeof data.credits === "object" ? data.credits : null
-    if (credits) {
-      const bodyBalance = readNumber(credits.balance)
-      if (bodyBalance !== null) return bodyBalance
-      if (credits.has_credits === false) return 0
-    }
+  function creditBalance(value) {
+    // Number(null), Number("") and Number(false) all produce a misleading zero.
+    if (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value.trim())) value = Number(value)
+    return Number.isFinite(value) && value >= 0 ? value : null
+  }
 
-    return readNumber(resp.headers["x-codex-credits-balance"])
+  function readCreditsRemaining(ctx, resp, data, tokens) {
+    const credits = data.credits
+    const body = creditBalance(credits?.balance)
+    if (body !== null) return body
+    if (credits?.unlimited === true) return null
+    if (credits?.has_credits === false) return 0
+
+    const header = creditBalance(resp.headers["x-codex-credits-balance"])
+    if (header !== null || credits?.has_credits !== true) return header
+
+    // Team and Business can report the presence of credits without the workspace amount.
+    const plan = String(data.plan_type || "").trim().toLowerCase()
+    const accountId = tokens.account_id
+    if (!["team", "business", "self_serve_business_prolite", "self_serve_business_usage_based"].includes(plan)) return null
+    if (typeof accountId !== "string" || !accountId.trim() || accountId === "." || accountId === "..") return null
+    if (data.account_id && data.account_id !== accountId) return null
+
+    try {
+      const url = "https://chatgpt.com/backend-api/accounts/" + encodeURIComponent(accountId) + "/remaining_balance"
+      const res = fetchUsage(ctx, tokens.access_token, accountId, url, 4000)
+      if (res.status >= 200 && res.status < 300) {
+        const amount = creditBalance(ctx.util.tryParseJson(res.bodyText)?.balance)
+        if (amount !== null) return amount
+      }
+      ctx.host.log.warn("Workspace credit balance unavailable (HTTP " + res.status + ")")
+    } catch {
+      // Request errors can contain the account-specific URL.
+      ctx.host.log.warn("Workspace credit balance request failed")
+    }
+    return null
   }
 
   function formatCodexPlan(ctx, planType) {
@@ -892,7 +919,7 @@
         )
       }
 
-      const creditsRemaining = readCreditsRemaining(resp, data)
+      const creditsRemaining = readCreditsRemaining(ctx, resp, data, auth.tokens)
       if (creditsRemaining !== null) {
         const remaining = Math.max(0, Math.floor(creditsRemaining))
         const usdValue = (remaining * CREDIT_USD_RATE).toFixed(2)
@@ -900,6 +927,8 @@
           label: "Credits",
           value: "$" + usdValue + " · " + remaining + " credits",
         }))
+      } else if (data.credits?.unlimited === true || data.credits?.has_credits === true) {
+        lines.push(ctx.line.text({ label: "Credits", value: data.credits.unlimited === true ? "∞" : "—" }))
       }
 
       let plan = null
