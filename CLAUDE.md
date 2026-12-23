@@ -267,6 +267,10 @@ This file holds the project facts that are easy to get wrong.
   strip keeps to the gaps between the buttons that `taskbar_strip/uia.rs` measures every second with UI
   Automation (Windows 11's Start, Widgets and app buttons are XAML, no windows to measure), on its own
   thread because those calls wait on Explorer.
+- Daily budget (`daily-budget.ts`, strip line modes `daily`/`sessionDaily`, `taskbarStripStyle.dailyShares`, null = 1/7 a day):
+  what is left of the weekly limit for today, in weekly percentage points. A day is 24 h from the reset time (rounded to
+  the minute: Claude's moves by milliseconds) and counts as the weekday that holds most of it. A 0% day has no `used`, so
+  it is neither colored as used up nor a rise. A followed card in these modes keeps them instead of the detail view.
 - Desktop widgets (`taskbar_strip/desktop.rs`, `use-desktop-widgets.ts`, setting `desktopWidgets`, in `BACKUP_KEYS`):
   the strip's providers, line modes and look drawn on a plate (`makeTaskbarStripSvg`'s `plate`, opacity per setting,
   1/255 at 0 % so it stays clickable), all joined in one window (`layout` "row" or "column") or one per provider

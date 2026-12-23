@@ -97,6 +97,73 @@ describe("buildTaskbarStripItems", () => {
     expect(claude!.lines.map((line) => line.color)).toEqual([PACE_COLORS.dark.behind, "#ffffff"])
   })
 
+  it("shows today's remaining weekly points even in used mode and on a weekly-only plan", () => {
+    const nowMs = Date.UTC(2026, 0, 2)
+    const resetsAt = new Date(nowMs + 6 * 86_400_000).toISOString()
+    const data: PluginOutput = {
+      providerId: "codex", displayName: "Codex", iconUrl: "",
+      lines: [{ type: "progress", label: "Weekly", used: 20, limit: 100, format: { kind: "percent" }, resetsAt }],
+    }
+    const weekly = { id: "codex", label: "Weekly", weekly: true, fraction: 0.2 }
+    const [item] = buildTaskbarStripItems({
+      order: ["codex"], pluginsMeta, pluginStates: { codex: { data } },
+      primaryBars: [weekly], weeklyBars: [weekly], nowMs,
+      onLightTaskbar: false, logoColors: true, displayMode: "used",
+      style: style({ lineModes: { codex: "daily" } }),
+    })
+    expect(item.lines).toMatchObject([{ label: "Today", text: "9%" }])
+    expect(item.lines[0].fill).toBeUndefined()
+    expect(item.lines[0].used).toBeCloseTo(0.4)
+    const args = { items: [item], style: style({ lineModes: { codex: "daily" } }), scale: 1 }
+    expect(makeTaskbarStripSvg(args).svg).not.toContain('fill-opacity="0.25"')
+    expect(makeTaskbarStripSvg({ ...args, bars: true }).svg).not.toContain('fill-opacity="0.25"')
+    expect(build({ lineModes: { claude: "daily" } })[0].lines[0].text).toBe("--")
+  })
+
+  it("shows a day without a share as 0% in the text color, not as used up", () => {
+    const resetsAt = new Date(2026, 0, 12).toISOString() // Monday
+    const data: PluginOutput = {
+      providerId: "codex", displayName: "Codex", iconUrl: "",
+      lines: [{ type: "progress", label: "Weekly", used: 60, limit: 100, format: { kind: "percent" }, resetsAt }],
+    }
+    const weekly = { id: "codex", label: "Weekly", weekly: true, fraction: 0.6 }
+    const today = (nowMs: number) =>
+      buildTaskbarStripItems({
+        order: ["codex"], pluginsMeta, pluginStates: { codex: { data } },
+        primaryBars: [weekly], weeklyBars: [weekly], nowMs,
+        onLightTaskbar: false, logoColors: true, displayMode: "used",
+        style: style({ lineModes: { codex: "daily" }, dailyShares: [20, 20, 20, 20, 20, 0, 0], colorMode: "thresholds" }),
+      })[0]!.lines[0]!
+    expect(today(new Date(2026, 0, 9, 23).getTime())).toMatchObject({ text: "40%", used: 0 }) // Friday
+    const saturday = today(new Date(2026, 0, 10, 10).getTime())
+    expect(saturday).toMatchObject({ text: "0%", color: "#ffffff" })
+    expect(saturday.used).toBeUndefined()
+  })
+
+  it("keeps the first line above Today whatever its name, and shows a provider without a weekly line as usual", () => {
+    const lines = (weeklyBars: Parameters<typeof buildTaskbarStripItems>[0]["weeklyBars"], label: string) =>
+      buildTaskbarStripItems({
+        order: ["codex"], pluginsMeta, pluginStates: {},
+        primaryBars: [{ id: "codex", fraction: 0.3, label }], weeklyBars,
+        onLightTaskbar: false, logoColors: true, displayMode: "used",
+        style: style({ lineModes: { codex: "sessionDaily" } }),
+      })[0]!.lines.map((line) => line.text)
+    expect(lines([{ id: "codex", fraction: 0.1, label: "Weekly", weekly: true }], "Credits")).toEqual(["30%", "--"])
+    expect(lines([{ id: "codex", fraction: 0.3, label: "Monthly" }], "Monthly")).toEqual(["30%"])
+  })
+
+  it("places the session above Today and optionally labels each value", () => {
+    const patch = { lineModes: { claude: "sessionDaily", codex: "sessionDaily" } } as const
+    expect(build(patch)[0].lines.map((line) => line.text)).toEqual(["58%", "--"])
+    const [claude, codex] = build({ ...patch, showLineLabels: true, showPercentSign: false })
+    expect(claude.lines.map((line) => line.text)).toEqual(["H 58", "T --"])
+    expect(codex.lines.map((line) => line.text)).toEqual(["T --"])
+    expect(build({ showLineLabels: true })[0].lines.map((line) => line.text)).toEqual(["H 58%", "W 12%"])
+    expect(normalizeTaskbarStripStyle({ ...patch, showLineLabels: true })).toMatchObject({
+      ...patch, showLineLabels: true,
+    })
+  })
+
   it("shows session, weekly or both per provider, and can drop the % sign", () => {
     const texts = (patch: Partial<TaskbarStripStyle>) => build({ colorMode: "off", ...patch })[0]!.lines.map((line) => line.text)
     expect(texts({ lineModes: { claude: "session" } })).toEqual(["58%"])
@@ -439,14 +506,14 @@ describe("normalizeTaskbarStripStyle", () => {
       warnAt: 250,
       providers: ["a", 1, "b"],
       bold: false,
-      lineModes: { claude: "weekly", codex: "sideways" },
+      lineModes: { claude: "weekly", extra: "daily", codex: "sideways" },
     }
     expect(normalizeTaskbarStripStyle(stored)).toEqual({
       ...DEFAULT_TASKBAR_STRIP_STYLE,
       fontSize: 13,
       bold: false,
       providers: ["a", "b"],
-      lineModes: { claude: "weekly" },
+      lineModes: { claude: "weekly", extra: "daily" },
       // Saved without a color mode: from before they existed (below).
       colorMode: "heat",
     })

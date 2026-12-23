@@ -1,4 +1,4 @@
-import type { MeasureText, TaskbarStripItem } from "@/lib/taskbar-strip"
+import type { MeasureText, TaskbarStripItem, TaskbarStripLine } from "@/lib/taskbar-strip"
 import { escapeXmlText } from "@/lib/tray-bars-icon"
 
 /** Logical px. */
@@ -117,7 +117,9 @@ export function makeEdgeRailSvg(args: EdgeRailArgs): { svg: string; width: numbe
       // A usage color (thresholds, pace, a scale) rings the logo; else the brand's, else the logo's.
       const color = first && first.color.toLowerCase() !== text.toLowerCase() ? first.color : (rings[item.id] ?? item.logoColor)
       parts.push(`<circle cx="${center}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-opacity="0.22" stroke-width="${stroke}"/>`)
-      const fill = typeof first?.fill === "number" ? Math.min(1, Math.max(0, first.fill)) : 0
+      // "Today" has no bar, but its ring still shows what is left of the day's share.
+      const shown = first?.fill ?? (typeof first?.used === "number" ? 1 - first.used : 0)
+      const fill = Math.min(1, Math.max(0, shown))
       if (fill > 0) {
         const length = 2 * Math.PI * r
         parts.push(
@@ -138,8 +140,9 @@ export function makeEdgeRailSvg(args: EdgeRailArgs): { svg: string; width: numbe
         )
       }
       y = ring + px(3)
-      if (first) line(first.value ?? first.text, 13, 700, first.color, 16)
-      for (const next of rest) line(next.value ?? next.text, 10, 600, next.color, 13, ` fill-opacity="0.8"`)
+      const label = ({ tag, value, text }: TaskbarStripLine) => (tag ? `${tag} ` : "") + (value ?? text)
+      if (first) line(label(first), 13, 700, first.color, 16)
+      for (const next of rest) line(label(next), 10, 600, next.color, 13, ` fill-opacity="0.8"`)
     })
   )
 

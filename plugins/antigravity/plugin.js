@@ -13,10 +13,11 @@
     "https://cloudcode-pa.googleapis.com",
     "https://daily-cloudcode-pa.googleapis.com",
   ]
-  // The User-Agent of the Antigravity client itself. A bare "antigravity" gets a summary without
-  // the Gemini group and an old model list with every quota full, so the card showed 0% used
-  // however much was spent (seen 2026-11-11 with Antigravity 2.31.1; upstream sends the same shape).
-  var CLOUD_USER_AGENT = "antigravity/2.31.1 (aidev_client; os_type=windows; arch=amd64)"
+  // The User-Agent of the Antigravity hub client itself. A bare "antigravity" or a non-hub
+  // "antigravity/2.31.1 ..." gets a summary without the Gemini group (only "Claude and GPT
+  // models"), dropping Weekly and falling back to per-model Session (seen 2026-12-19 with
+  // Antigravity 2.42.0 on both Cloud Code hosts; "antigravity/hub/2.42.0 ..." returns both pools).
+  var CLOUD_USER_AGENT = "antigravity/hub/2.42.0 (aidev_client; os_type=windows; arch=amd64)"
   var LOAD_CODE_ASSIST_PATH = "/v1internal:loadCodeAssist"
   var FETCH_MODELS_PATH = "/v1internal:fetchAvailableModels"
   var RETRIEVE_QUOTA_PATH = "/v1internal:retrieveUserQuota"

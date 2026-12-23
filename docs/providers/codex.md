@@ -63,8 +63,8 @@ Returns rate limit windows, optional credits, and available on-demand rate limit
 
 Both rate_limit windows are enforced simultaneously — hitting either limit throttles the user.
 
-A Business plan answers `"rate_limit": null` and carries the monthly per-user cap its admin set instead; the card
-shows it as a **Monthly** row (as [TaskbarQuota](https://github.com/zioder/TaskbarQuota), MIT, reads it):
+Some Business plans return `"rate_limit": null`. In that case the **Monthly** row shows the
+admin-set spending cap for the member when available. The workspace balance is separate.
 
 ```jsonc
 "spend_control": {
@@ -77,6 +77,17 @@ shows it as a **Monthly** row (as [TaskbarQuota](https://github.com/zioder/Taskb
 }
 ```
 
+### GET /backend-api/accounts/{account_id}/remaining_balance
+
+The usage response can report `credits.has_credits: true` with `credits.balance: null`.
+If neither the body nor the `x-codex-credits-balance` header gives an amount, the plugin
+checks the selected Team or Business workspace with the same login and account header.
+It reads the top-level `balance` as a decimal string or number. A reported zero is valid.
+
+If the amount is unavailable, **Credits** shows a dash (—) and the quota bars stay visible.
+An unlimited account with no numeric balance shows ∞. Accounts without credit information
+omit the row. Banked resets and the member's spending cap never count as credits.
+
 ## Live sessions
 
 The Codex card (the usual login and each extra account) lists the Codex sessions running on this machine, read every 5
@@ -85,6 +96,9 @@ in `sessions/YYYY/MM/DD` written in the last 6 hours are taken as theirs, named 
 A session is idle once its last turn ended (`task_complete`, an aborted turn or the final answer) and working while a
 newer prompt or step was written in the last 10 minutes. A sub-agent writes its own log, so it can stand in for its
 parent. With the taskbar strip or desktop widgets on, the Codex logo gets a green dot while a session works.
+
+**Credits** appears below the quota bars on Overview when the account has credits. Use **Customize rows**
+to hide or reorder it. The Codex detail page still shows it, under **Cost** when a chart is present.
 
 OpenUsage floors the remaining credit balance to a whole number and displays its fixed USD
 equivalent at `$0.04` per credit. For example, `820.6969075` renders as

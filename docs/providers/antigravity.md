@@ -214,7 +214,7 @@ Same client_id/secret is there in the Antigravity app bundle, used for the Googl
 
 When the language server is not running, the plugin falls back to Google's Cloud Code API using a Google OAuth access token from the unified-state protobuf, a cached refreshed token, or the `agy` keychain account.
 
-Every Cloud Code request carries the Antigravity client's own User-Agent, `antigravity/2.31.1 (aidev_client; os_type=windows; arch=amd64)`. A bare `antigravity` is answered too, but as another client: on 2026-11-11 its summary had only the Claude group on both hosts and `fetchAvailableModels` listed an old model set with every quota full, so the card showed 0% used while Antigravity showed 19% (upstream sends the same shape).
+Every Cloud Code request carries the Antigravity hub client's own User-Agent, `antigravity/hub/2.42.0 (aidev_client; os_type=windows; arch=amd64)`. A bare `antigravity` or a non-hub `antigravity/2.31.1 ...` / `antigravity/2.42.0 ...` is answered too, but as another client: on 2026-12-19 with Antigravity 2.42.0 its summary returned only the `Claude and GPT models` group (`3p-weekly`, `3p-5h`) on both hosts, leaving Gemini `Weekly` missing while `Session` fell back to `fetchAvailableModels`; `antigravity/hub/2.42.0 ...` returns both `Gemini Models` and `Claude and GPT models`. (Earlier, on 2026-11-11, a bare `antigravity` also caused `fetchAvailableModels` to return an old model set with every quota full, so the card showed 0% used while Antigravity showed 19%.)
 
 ### retrieveUserQuotaSummary (first)
 
@@ -232,7 +232,7 @@ The plan badge and the project come from `loadCodeAssist` (body `{}`), asked bef
 POST https://cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels
 Authorization: Bearer <access_token>
 Content-Type: application/json
-User-Agent: antigravity/2.31.1 (aidev_client; os_type=windows; arch=amd64)
+User-Agent: antigravity/hub/2.42.0 (aidev_client; os_type=windows; arch=amd64)
 ```
 
 Base URLs tried in order for everything but the summary (the first that answers wins):
