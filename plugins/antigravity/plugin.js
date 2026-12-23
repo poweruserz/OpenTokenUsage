@@ -355,7 +355,7 @@
   }
 
   // Read-only presence check for Antigravity 2.42+ unified sign-in ("gemini:antigravity-unified").
-  // Used only when all probes fail so a saved unified login isn't misreported as "not set up".
+  // Only `agy` itself can use that login, so without it the CLI isn't started.
   function hasUnifiedKeychainLogin(ctx) {
     if (!ctx.host.keychain || typeof ctx.host.keychain.readGenericPassword !== "function") {
       return false
@@ -1077,21 +1077,11 @@
     return probeDiscovery(ctx, discoverAgyLs(ctx))
   }
 
-  function looksLikeAgyAuthError(text) {
-    var lower = String(text || "").toLowerCase()
-    return lower.indexOf("unauthenticated") !== -1 ||
-      lower.indexOf("unauthorized") !== -1 ||
-      lower.indexOf("invalid_grant") !== -1 ||
-      lower.indexOf("token expired") !== -1 ||
-      lower.indexOf("session expired") !== -1 ||
-      lower.indexOf("401") !== -1 ||
-      lower.indexOf("403") !== -1
-  }
-
   // Official `agy usage --json` CLI output wrapped by the native host:
   //   { status: "ok", stdout: "<agy json>" } | { status: "not_found" } | { status: "failed", authFailed: bool }
   // Normalizes snake_case fields into the RetrieveUserQuotaSummary shape so parseQuotaSummary
   // enforces the exact same bucketId whitelist, ordering, and Argon rules.
+  // The host alone reads agy's errors and tells a missing sign-in apart (authFailed).
   // Returns { result, state } where state is "ok" | "not_found" | "auth_failed" | "unavailable".
   function probeAgyCli(ctx) {
     if (!ctx.host.agyCli || typeof ctx.host.agyCli.usage !== "function") {
@@ -1104,7 +1094,6 @@
       ctx.host.log.warn("agyCli.usage threw: " + String(e))
       return { result: null, state: "unavailable" }
     }
-    if (!raw) return { result: null, state: "not_found" }
 
     var envelope = ctx.util.tryParseJson(raw)
     if (!envelope || typeof envelope !== "object") {
@@ -1123,10 +1112,6 @@
     var parsed = ctx.util.tryParseJson(envelope.stdout)
     if (!parsed || typeof parsed !== "object") {
       return { result: null, state: "unavailable" }
-    }
-    if (parsed.status !== "SUCCESS") {
-      var errText = [parsed.error, parsed.message, parsed.response].filter(Boolean).join(" ")
-      return { result: null, state: looksLikeAgyAuthError(errText) ? "auth_failed" : "unavailable" }
     }
     var groups = parsed.command && parsed.command.data && Array.isArray(parsed.command.data.groups)
       ? parsed.command.data.groups
@@ -1192,9 +1177,6 @@
 
     var agyLsResult = probeAgyLs(ctx)
     if (agyLsResult) return agyLsResult
-
-    var agyCli = probeAgyCli(ctx)
-    if (agyCli.result) return agyCli.result
 
     var dbTokenCandidates = loadOAuthTokenCandidates(ctx)
 
@@ -1267,20 +1249,24 @@
 
     if (ccResult && !ccResult._authFailed) return ccResult
 
-    // LOGIN_MESSAGE says no login was found; a saved one, even expired, is the user's, and a new install
-    // shows its card (use-provider-detection.ts). Check the unified credential too so a failed `agy`
-    // CLI run never misreports a saved Antigravity 2.42+ login as "not set up".
-    var hasUnifiedLogin = ((dbTokenCandidates.length === 0 && !agy) || agyCli.state === "unavailable")
-      ? hasUnifiedKeychainLogin(ctx)
-      : false
-    if (dbTokenCandidates.length === 0 && !agy && !hasUnifiedLogin) throw LOGIN_MESSAGE
-    // "Session expired" asks the user to sign in again (useLoginRecovery), so every login found must be
-    // refused; one that couldn't be checked (network, 5xx, even after a refresh) makes it "unavailable".
-    var unifiedRefused = !hasUnifiedLogin || agyCli.state === "auth_failed"
-    if ((dbTokenCandidates.length === 0 || sqliteRefused) && (!agy || agyRefused) && unifiedRefused) {
-      throw "Session expired. Run `agy` to log in again."
+    // One login that couldn't be checked (network, 5xx, even after a refresh) makes it "unavailable". The
+    // CLI isn't asked then either: it may be signed in to another account.
+    var hasOtherLogin = dbTokenCandidates.length > 0 || Boolean(agy)
+    if ((dbTokenCandidates.length > 0 && !sqliteRefused) || (agy && !agyRefused)) {
+      throw "Antigravity quota data unavailable. Try again later."
     }
-    throw "Antigravity quota data unavailable. Try again later."
+
+    // Last, since it is slow and reports no plan: `agy` for its unified sign-in. Without the CLI nothing
+    // can use that login, so it counts as none.
+    var agyCli = hasUnifiedKeychainLogin(ctx) ? probeAgyCli(ctx) : { result: null, state: "not_found" }
+    if (agyCli.result) return agyCli.result
+    if (agyCli.state === "unavailable") throw "Antigravity quota data unavailable. Try again later."
+
+    // LOGIN_MESSAGE says no login was found; a saved one, even expired, is the user's, and a new install
+    // shows its card (use-provider-detection.ts).
+    if (agyCli.state === "not_found" && !hasOtherLogin) throw LOGIN_MESSAGE
+    // "Session expired" asks the user to sign in again (useLoginRecovery): every login found was refused.
+    throw "Session expired. Run `agy` to log in again."
   }
 
   globalThis.__openusage_plugin = { id: "antigravity", probe: probe }

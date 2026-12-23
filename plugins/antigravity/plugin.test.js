@@ -808,124 +808,147 @@ describe("antigravity plugin", () => {
     expect(result.lines.map((l) => l.label)).toEqual(["Session", "Claude"])
   })
 
-  it("reads pooled 5h and weekly quotas from `agy usage --json` when no local server is reachable", async () => {
-    const ctx = makeCtx()
-    setupSqliteMock(ctx, null)
-    ctx.host.ls.discover.mockReturnValue(null)
-    ctx.host.agyCli = {
-      usage: vi.fn().mockReturnValue(JSON.stringify({
-        status: "ok",
-        stdout: JSON.stringify({
-          status: "SUCCESS",
-          command: {
-            name: "usage",
-            data: {
-              groups: [
-                {
-                  name: "Gemini Models",
-                  buckets: [
-                    { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.656, reset_time: "2026-12-24T01:53:11Z" },
-                    { id: "gemini-5h", window: "5h", remaining_fraction: 0.915, reset_time: "2026-12-20T10:12:26Z" },
-                  ],
-                },
-                {
-                  name: "Claude and GPT models",
-                  buckets: [
-                    { id: "3p-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: "2026-12-27T05:15:21Z" },
-                    { id: "3p-5h", window: "5h", remaining_fraction: 0, reset_time: "2026-12-20T10:15:21Z" },
-                  ],
-                },
-              ],
-            },
+  describe("`agy usage --json`", () => {
+    const UNAVAILABLE = "Antigravity quota data unavailable. Try again later."
+    const EXPIRED = "Session expired. Run `agy` to log in again."
+    const UNIFIED = JSON.stringify({ token: { access_token: "ya29.unified", refresh_token: "1//unified" } })
+    const OLD_EXPIRED = JSON.stringify({
+      token: { access_token: "ya29.old-expired", expiry: new Date(Date.now() - 3600000).toISOString() },
+    })
+    const ANSWER = {
+      status: "ok",
+      stdout: JSON.stringify({
+        status: "SUCCESS",
+        command: {
+          name: "usage",
+          data: {
+            groups: [
+              {
+                name: "Gemini Models",
+                buckets: [
+                  { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.656, reset_time: "2026-12-24T01:53:11Z" },
+                  { id: "gemini-5h", window: "5h", remaining_fraction: 0.915, reset_time: "2026-12-20T10:12:26Z" },
+                ],
+              },
+              {
+                name: "Claude and GPT models",
+                buckets: [
+                  { id: "3p-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: "2026-12-27T05:15:21Z" },
+                  { id: "3p-5h", window: "5h", remaining_fraction: 0, reset_time: "2026-12-20T10:15:21Z" },
+                ],
+              },
+            ],
           },
-        }),
-      })),
+        },
+      }),
     }
 
-    const plugin = await loadPlugin()
-    const result = plugin.probe(ctx)
-
-    expect(ctx.host.agyCli.usage).toHaveBeenCalledTimes(1)
-    expect(ctx.host.http.request).not.toHaveBeenCalled()
-    expect(result.plan).toBeNull()
-    expect(result.lines.map((l) => ({ label: l.label, used: l.used, resetsAt: l.resetsAt }))).toEqual([
-      { label: "Session", used: 8, resetsAt: "2026-12-20T10:12:26Z" },
-      { label: "Weekly", used: 34, resetsAt: "2026-12-24T01:53:11Z" },
-      { label: "Claude", used: 100, resetsAt: "2026-12-20T10:15:21Z" },
-      { label: "Claude Weekly", used: 50, resetsAt: "2026-12-27T05:15:21Z" },
-    ])
-  })
-
-  it("throws LOGIN_MESSAGE when `agy usage --json` fails and no saved login exists", async () => {
-    const ctx = makeCtx()
-    setupSqliteMock(ctx, null)
-    ctx.host.ls.discover.mockReturnValue(null)
-    ctx.host.agyCli = {
-      usage: vi.fn().mockReturnValue(JSON.stringify({ status: "failed", authFailed: false })),
+    // `logins`: Credential Manager entries by account, under the service "gemini".
+    function agyCliCtx(answer, logins, dbToken) {
+      const ctx = makeCtx()
+      setupSqliteMock(ctx, dbToken ? makeOAuthSentinelB64(ctx, dbToken) : null)
+      ctx.host.ls.discover.mockReturnValue(null)
+      ctx.host.agyCli = { usage: vi.fn().mockReturnValue(JSON.stringify(answer)) }
+      ctx.host.keychain.readGenericPassword.mockImplementation((service, account) => {
+        if (service === "gemini" && logins[account]) return logins[account]
+        throw new Error("keychain item not found")
+      })
+      return ctx
     }
+    const futureExpiry = () => Math.floor(Date.now() / 1000) + 3600
 
-    const plugin = await loadPlugin()
-    expect(() => plugin.probe(ctx)).toThrow(LOGIN_MESSAGE)
-    expect(ctx.host.agyCli.usage).toHaveBeenCalledTimes(1)
-  })
+    it("reads the pooled 5h and weekly quotas when the unified login is the only one", async () => {
+      const ctx = agyCliCtx(ANSWER, { "antigravity-unified": UNIFIED })
+      const plugin = await loadPlugin()
+      const result = plugin.probe(ctx)
 
-  it("says unavailable, not not-set-up, when `agy usage --json` fails transiently with a saved unified login", async () => {
-    const ctx = makeCtx()
-    setupSqliteMock(ctx, null)
-    ctx.host.ls.discover.mockReturnValue(null)
-    ctx.host.agyCli = {
-      usage: vi.fn().mockReturnValue(JSON.stringify({ status: "failed", authFailed: false })),
-    }
-    ctx.host.keychain.readGenericPassword.mockImplementation((service, account) => {
-      if (service === "gemini" && account === "antigravity-unified") {
-        return JSON.stringify({ token: { access_token: "ya29.unified", refresh_token: "1//unified" } })
-      }
-      throw new Error("keychain item not found")
+      expect(ctx.host.agyCli.usage).toHaveBeenCalledTimes(1)
+      expect(ctx.host.http.request).not.toHaveBeenCalled()
+      expect(result.plan).toBeNull()
+      expect(result.lines.map((l) => ({ label: l.label, used: l.used, resetsAt: l.resetsAt }))).toEqual([
+        { label: "Session", used: 8, resetsAt: "2026-12-20T10:12:26Z" },
+        { label: "Weekly", used: 34, resetsAt: "2026-12-24T01:53:11Z" },
+        { label: "Claude", used: 100, resetsAt: "2026-12-20T10:15:21Z" },
+        { label: "Claude Weekly", used: 50, resetsAt: "2026-12-27T05:15:21Z" },
+      ])
     })
 
-    const plugin = await loadPlugin()
-    expect(() => plugin.probe(ctx)).toThrow("Antigravity quota data unavailable. Try again later.")
-  })
+    it("isn't run while the SQLite login works, so its plan stays", async () => {
+      const ctx = agyCliCtx(ANSWER, { "antigravity-unified": UNIFIED }, { accessToken: "db-token", expirySeconds: futureExpiry() })
+      ctx.host.http.request.mockImplementation((opts) => {
+        const url = String(opts.url)
+        if (url.includes("loadCodeAssist")) return { status: 200, bodyText: JSON.stringify(makeAgyLoadResponse()) }
+        if (url.includes("fetchAvailableModels")) return { status: 200, bodyText: JSON.stringify(makeCloudCodeResponse()) }
+        return { status: 404, bodyText: "" }
+      })
 
-  it("says session expired, not not-set-up, when `agy usage --json` rejects auth with a saved unified login", async () => {
-    const ctx = makeCtx()
-    setupSqliteMock(ctx, null)
-    ctx.host.ls.discover.mockReturnValue(null)
-    ctx.host.agyCli = {
-      usage: vi.fn().mockReturnValue(JSON.stringify({ status: "failed", authFailed: true })),
-    }
-    ctx.host.keychain.readGenericPassword.mockImplementation((service, account) => {
-      if (service === "gemini" && account === "antigravity-unified") {
-        return JSON.stringify({ token: { access_token: "ya29.expired", refresh_token: "1//revoked" } })
-      }
-      throw new Error("keychain item not found")
+      const plugin = await loadPlugin()
+      expect(plugin.probe(ctx).plan).toBe("Google AI Pro")
+      expect(ctx.host.agyCli.usage).not.toHaveBeenCalled()
     })
 
-    const plugin = await loadPlugin()
-    expect(() => plugin.probe(ctx)).toThrow("Session expired. Run `agy` to log in again.")
-  })
+    it("isn't run while the old agy login works, so its plan stays", async () => {
+      const ctx = agyCliCtx(ANSWER, {
+        "antigravity": JSON.stringify({ token: { access_token: "ya29.old" } }),
+        "antigravity-unified": UNIFIED,
+      })
+      ctx.host.http.request.mockImplementation((opts) => {
+        const url = String(opts.url)
+        if (url.includes("retrieveUserQuotaSummary")) return { status: 404, bodyText: "" }
+        if (url.includes("loadCodeAssist")) return { status: 200, bodyText: JSON.stringify(makeAgyLoadResponse()) }
+        return { status: 200, bodyText: JSON.stringify(makeAgyQuotaResponse()) }
+      })
 
-  it("says unavailable, not session expired, when an old credential is rejected but `agy` fails transiently with a unified login", async () => {
-    const ctx = makeCtx()
-    setupSqliteMock(ctx, null)
-    ctx.host.ls.discover.mockReturnValue(null)
-    ctx.host.agyCli = {
-      usage: vi.fn().mockReturnValue(JSON.stringify({ status: "failed", authFailed: false })),
-    }
-    ctx.host.keychain.readGenericPassword.mockImplementation((service, account) => {
-      if (service === "gemini" && account === "antigravity") {
-        return JSON.stringify({
-          token: { access_token: "ya29.old-expired", expiry: new Date(Date.now() - 3600000).toISOString() },
-        })
-      }
-      if (service === "gemini" && account === "antigravity-unified") {
-        return JSON.stringify({ token: { access_token: "ya29.unified", refresh_token: "1//unified" } })
-      }
-      throw new Error("keychain item not found")
+      const plugin = await loadPlugin()
+      expect(plugin.probe(ctx).plan).toBe("Google AI Pro")
+      expect(ctx.host.agyCli.usage).not.toHaveBeenCalled()
     })
 
-    const plugin = await loadPlugin()
-    expect(() => plugin.probe(ctx)).toThrow("Antigravity quota data unavailable. Try again later.")
+    it("isn't run when another login only couldn't be checked: agy may be another account", async () => {
+      const ctx = agyCliCtx(ANSWER, { "antigravity-unified": UNIFIED }, { accessToken: "db-token", expirySeconds: futureExpiry() })
+      ctx.host.http.request.mockReturnValue({ status: 503, bodyText: "" })
+
+      const plugin = await loadPlugin()
+      expect(() => plugin.probe(ctx)).toThrow(UNAVAILABLE)
+      expect(ctx.host.agyCli.usage).not.toHaveBeenCalled()
+    })
+
+    it("takes over once every other login was refused", async () => {
+      const ctx = agyCliCtx(
+        ANSWER,
+        { "antigravity": OLD_EXPIRED, "antigravity-unified": UNIFIED },
+        { accessToken: "db-token", expirySeconds: futureExpiry() }
+      )
+      ctx.host.http.request.mockReturnValue({ status: 401, bodyText: "" })
+
+      const plugin = await loadPlugin()
+      expect(plugin.probe(ctx).lines.map((l) => l.label)).toEqual(["Session", "Weekly", "Claude", "Claude Weekly"])
+    })
+
+    it("isn't run without a unified login", async () => {
+      const ctx = agyCliCtx(ANSWER, {})
+      const plugin = await loadPlugin()
+      expect(() => plugin.probe(ctx)).toThrow(LOGIN_MESSAGE)
+      expect(ctx.host.agyCli.usage).not.toHaveBeenCalled()
+    })
+
+    const failed = { status: "failed", authFailed: false }
+    const signedOut = { status: "failed", authFailed: true }
+    const notFound = { status: "not_found" }
+    it.each([
+      ["agy isn't installed: not set up", notFound, {}, LOGIN_MESSAGE],
+      ["agy isn't installed, but another login was refused", notFound, { "antigravity": OLD_EXPIRED }, EXPIRED],
+      ["agy is signed out", signedOut, {}, EXPIRED],
+      ["agy is signed out and another login was refused", signedOut, { "antigravity": OLD_EXPIRED }, EXPIRED],
+      ["agy fails for another reason", failed, {}, UNAVAILABLE],
+      ["agy fails for another reason and another login was refused", failed, { "antigravity": OLD_EXPIRED }, UNAVAILABLE],
+      ["agy's answer has no quota", { status: "ok", stdout: '{"status":"SUCCESS"}' }, {}, UNAVAILABLE],
+    ])("with a unified login, when %s", async (_name, answer, logins, message) => {
+      const ctx = agyCliCtx(answer, { ...logins, "antigravity-unified": UNIFIED })
+      const plugin = await loadPlugin()
+      expect(() => plugin.probe(ctx)).toThrow(message)
+      expect(ctx.host.agyCli.usage).toHaveBeenCalledTimes(1)
+    })
   })
 
   it("tries agy Cloud Code even when the keychain token matches a SQLite token", async () => {
