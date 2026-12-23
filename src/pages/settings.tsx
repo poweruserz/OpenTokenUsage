@@ -1215,7 +1215,8 @@ export function SettingsPage({
               <TrayIconStylePreview style={option.value} traySettingsPreview={traySettingsPreview} />
             )}
           />
-          {menubarIconStyle === "icon" && <TrayClockToggle />}
+          {/* Percent and bars are drawn on the app icon, so they hide and show with it. */}
+          {!isPerProviderTrayStyle(menubarIconStyle) && <TrayClockToggle />}
           {menubarIconStyle !== "icon" && (
             <div className="flex gap-2 mt-2">
               {!isPerProviderTrayStyle(menubarIconStyle) && (

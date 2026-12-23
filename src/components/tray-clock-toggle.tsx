@@ -16,7 +16,7 @@ export function TrayClockToggle() {
       if (writing.current) return
       const request = ++revision.current
       try {
-        const value = await invoke<boolean>("tray_clock_visibility", { visible: null })
+        const value = await invoke<boolean | null>("tray_clock_visibility", { visible: null })
         if (request !== revision.current) return
         setVisible(value)
         setFailed(false)
@@ -42,7 +42,7 @@ export function TrayClockToggle() {
     setSaving(true)
     setFailed(false)
     try {
-      setVisible(await invoke<boolean>("tray_clock_visibility", { visible: next }))
+      setVisible(await invoke<boolean | null>("tray_clock_visibility", { visible: next }))
     } catch (error) {
       console.error("Could not move tray icon:", error)
       setFailed(true)
@@ -52,9 +52,12 @@ export function TrayClockToggle() {
     }
   }
 
+  // Not answered yet, or Windows has no such setting for the icon (Windows 10).
+  if (typeof visible !== "boolean" && !failed) return null
+
   return (
     <label className="mt-3 flex items-start gap-2 text-[13px] select-none">
-      <Checkbox className="mt-0.5" checked={visible === true} disabled={visible === null || saving}
+      <Checkbox className="mt-0.5" checked={visible === true} disabled={typeof visible !== "boolean" || saving}
         onCheckedChange={(next) => void change(next === true)} />
       <span>
         {t("settings.tray.clock")}
