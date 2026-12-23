@@ -63,8 +63,8 @@ Returns rate limit windows, optional credits, and available on-demand rate limit
 
 Both rate_limit windows are enforced simultaneously — hitting either limit throttles the user.
 
-A Business plan answers `"rate_limit": null` and carries the monthly per-user cap its admin set instead; the card
-shows it as a **Monthly** row (as [TaskbarQuota](https://github.com/zioder/TaskbarQuota), MIT, reads it):
+Some Business plans return `"rate_limit": null`. In that case the **Monthly** row shows the
+admin-set spending cap for the member when available. The workspace balance is separate.
 
 ```jsonc
 "spend_control": {
@@ -76,6 +76,17 @@ shows it as a **Monthly** row (as [TaskbarQuota](https://github.com/zioder/Taskb
   }
 }
 ```
+
+### GET /backend-api/accounts/{account_id}/remaining_balance
+
+The usage response can report `credits.has_credits: true` with `credits.balance: null`.
+If neither the body nor the `x-codex-credits-balance` header gives an amount, the plugin
+checks the selected Team or Business workspace with the same login and account header.
+It reads the top-level `balance` as a decimal string or number. A reported zero is valid.
+
+If the amount is unavailable, **Credits** shows a dash (—) and the quota bars stay visible.
+An unlimited account with no numeric balance shows ∞. Accounts without credit information
+omit the row. Banked resets and the member's spending cap never count as credits.
 
 ## Live sessions
 
