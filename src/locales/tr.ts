@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "Ayarlamak için tıklayın",
   "settings.shortcut.record": "Kısayolu kaydetmek için tuşlara basın",
   "settings.shortcut.clear": "Kısayolu temizle",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "Kayıt sırasında temizlemek için Esc tuşuna basın.",
   "settings.startOnLogin.title": "Başlangıç",
   "settings.startOnLogin.desc": "Windows'ta oturum açıldığında OpenTokenUsage başlasın",

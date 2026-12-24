@@ -643,6 +643,7 @@ export const en = {
   "settings.shortcut.clickToSet": "Click to set",
   "settings.shortcut.record": "Press keys to record shortcut",
   "settings.shortcut.clear": "Clear shortcut",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "Press Escape while recording to clear.",
   "settings.startOnLogin.title": "Startup",
   "settings.startOnLogin.desc": "Open OpenTokenUsage when you sign in to Windows",

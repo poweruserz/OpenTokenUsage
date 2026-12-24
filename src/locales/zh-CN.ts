@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "单击以设置",
   "settings.shortcut.record": "按下按键以录制快捷键",
   "settings.shortcut.clear": "清除快捷键",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "录制时按 Esc 可清除。",
   "settings.startOnLogin.title": "启动",
   "settings.startOnLogin.desc": "登录 Windows 时打开 OpenTokenUsage",

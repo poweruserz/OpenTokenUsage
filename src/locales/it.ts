@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "Fai clic per impostare",
   "settings.shortcut.record": "Premi i tasti per registrare la scelta rapida",
   "settings.shortcut.clear": "Cancella scelta rapida",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "Premi ESC durante la registrazione per cancellare.",
   "settings.startOnLogin.title": "Avvio",
   "settings.startOnLogin.desc": "Apri OpenTokenUsage quando accedi a Windows",

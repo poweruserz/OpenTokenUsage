@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "Zum Festlegen klicken",
   "settings.shortcut.record": "Tasten für die Tastenkombination drücken",
   "settings.shortcut.clear": "Tastenkombination löschen",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "Zum Löschen während der Aufzeichnung Esc drücken.",
   "settings.startOnLogin.title": "Autostart",
   "settings.startOnLogin.desc": "OpenTokenUsage bei der Anmeldung bei Windows öffnen",
