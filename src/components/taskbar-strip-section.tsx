@@ -89,7 +89,7 @@ const KEY_NAMES: Record<ClickThroughKey, string> = { ctrl: "Ctrl", alt: "Alt", s
 function CheckRow({ checked, onChange, children }: { checked: boolean; onChange: (next: boolean) => void; children: ReactNode }) {
   return (
     <label className="flex items-center gap-2 text-[13px] select-none text-foreground">
-      <Checkbox key={String(checked)} checked={checked} onCheckedChange={(next) => onChange(next === true)} />
+      <Checkbox checked={checked} onCheckedChange={(next) => onChange(next === true)} />
       {children}
     </label>
   )
@@ -162,7 +162,6 @@ function StripProviderRow({
         </select>
       )}
       <Checkbox
-        key={`${id}-${checked}`}
         checked={checked}
         disabled={disabled}
         aria-label={name}
@@ -449,7 +448,7 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
     <>
       <SettingsSection title={t("settings.strip.title")} description={t("settings.strip.desc")}>
         <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
-          <Checkbox key={`strip-${enabled}`} checked={enabled} className="mt-0.5" onCheckedChange={(next) => setStripEnabled(next === true)} />
+          <Checkbox checked={enabled} className="mt-0.5" onCheckedChange={(next) => setStripEnabled(next === true)} />
           <span>
             {t("settings.strip.enable")}
             <span className="block text-xs text-muted-foreground">{t("settings.strip.enableHint")}</span>
@@ -476,7 +475,6 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
             <StripPlacement position={style.position} offset={style.offset} onChange={update} />
             <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
               <Checkbox
-                key={`running-${style.onlyWhileRunning}`}
                 checked={style.onlyWhileRunning}
                 className="mt-0.5"
                 onCheckedChange={(next) => update({ onlyWhileRunning: next === true })}
@@ -493,7 +491,6 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
       <SettingsSection title={t("settings.widgets.title")} description={t("settings.widgets.desc")}>
         <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
           <Checkbox
-            key={`desktop-${widgets.enabled}`}
             checked={widgets.enabled}
             className="mt-0.5"
             onCheckedChange={(next) => updateWidgets({ enabled: next === true })}
@@ -539,7 +536,6 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
 
             <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
               <Checkbox
-                key={`follow-${style.followActive}`}
                 checked={style.followActive}
                 className="mt-0.5"
                 onCheckedChange={(next) => update({ followActive: next === true })}

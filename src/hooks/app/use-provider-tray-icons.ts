@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
+import { useStaleKey } from "@/hooks/app/use-stale-key"
 import type { PluginState } from "@/hooks/app/types"
 import type { PluginMeta } from "@/lib/plugin-types"
 import { isPerProviderTrayStyle, type DisplayMode, type MenubarIconStyle, type PluginSettings } from "@/lib/settings"
@@ -54,6 +55,7 @@ export function useProviderTrayIcons(args: {
 }) {
   const { pluginsMeta, pluginSettings, pluginStates, displayMode, style, trayMetric, themeMode, logoColors, onAppIconShown } = args
   const taskbarIsLight = useTaskbarIsLight(themeMode)
+  const stale = useStaleKey(pluginStates, isPerProviderTrayStyle(style))
   const showingRef = useRef(false)
 
   useEffect(() => {
@@ -113,5 +115,5 @@ export function useProviderTrayIcons(args: {
         .catch((error) => console.error("Failed to update provider tray icons:", error))
     }, UPDATE_DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
-  }, [pluginsMeta, pluginSettings, pluginStates, displayMode, style, trayMetric, taskbarIsLight, logoColors, onAppIconShown])
+  }, [pluginsMeta, pluginSettings, pluginStates, displayMode, style, trayMetric, taskbarIsLight, logoColors, stale, onAppIconShown])
 }

@@ -1,8 +1,11 @@
+import { FindTools } from "@/components/find-tools"
 import { ProviderCard } from "@/components/provider-card"
 import { SpendSummary } from "@/components/spend-summary"
 import type { PluginDisplayState } from "@/lib/plugin-types"
 import type { DisplayMode, ResetTimerDisplayMode, TimeFormatMode } from "@/lib/settings"
 import { t } from "@/lib/i18n"
+import { useDetectionStore } from "@/hooks/app/use-provider-detection"
+import { useAppPluginStore } from "@/stores/app-plugin-store"
 
 interface OverviewPageProps {
   plugins: PluginDisplayState[]
@@ -23,10 +26,21 @@ export function OverviewPage({
   onResetTimerDisplayModeToggle,
   onDisplayModeToggle,
 }: OverviewPageProps) {
+  const searching = useDetectionStore((state) => state.running)
+  const loaded = useAppPluginStore((state) => state.pluginSettings !== null)
+  // Nothing is known yet: "no providers" would flash on every start.
+  if (!loaded && plugins.length === 0) return null
   if (plugins.length === 0) {
     return (
       <div className="text-center text-muted-foreground py-8">
-        {t("overview.noProviders")}
+        {searching ? (
+          <p role="status">{t("tools.searching")}</p>
+        ) : (
+          <>
+            <p className="mb-3">{t("overview.noProviders")}</p>
+            <FindTools />
+          </>
+        )}
       </div>
     )
   }

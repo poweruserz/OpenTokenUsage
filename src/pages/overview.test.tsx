@@ -1,10 +1,14 @@
-import { render, screen } from "@testing-library/react"
+import { act, render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 import { OverviewPage } from "@/pages/overview"
+import { useAppPluginStore } from "@/stores/app-plugin-store"
 
 describe("OverviewPage", () => {
   it("renders empty state", () => {
-    render(<OverviewPage plugins={[]} displayMode="used" resetTimerDisplayMode="relative" />)
+    // Before the settings have loaded it claims nothing.
+    const { container } = render(<OverviewPage plugins={[]} displayMode="used" resetTimerDisplayMode="relative" />)
+    expect(container).toBeEmptyDOMElement()
+    act(() => useAppPluginStore.getState().setPluginSettings({ order: [], disabled: [] }))
     expect(screen.getByText("No providers enabled")).toBeInTheDocument()
   })
 

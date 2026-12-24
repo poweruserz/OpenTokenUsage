@@ -1,3 +1,4 @@
+import { FindTools } from "@/components/find-tools";
 import {
   DndContext,
   closestCenter,
@@ -233,7 +234,6 @@ function PaceWorkdaysToggle() {
   return (
     <label className="mt-2 flex items-start gap-2 text-[13px] select-none text-foreground">
       <Checkbox
-        key={`pace-workdays-${workdays}`}
         checked={workdays}
         className="mt-0.5"
         onCheckedChange={(checked) => {
@@ -307,7 +307,6 @@ function TrayLogoColorsToggle() {
   return (
     <label className="mt-2 flex items-center gap-2 text-[13px] select-none text-foreground">
       <Checkbox
-        key={`tray-logo-colors-${trayLogoColors}`}
         checked={trayLogoColors}
         onCheckedChange={(checked) => {
           const next = checked === true;
@@ -398,7 +397,6 @@ function SortablePluginItem({
       {/* Wrap to stop Base UI's internal input.click() from bubbling to the row div */}
       <span onClick={(e) => e.stopPropagation()}>
         <Checkbox
-          key={`${plugin.id}-${plugin.enabled}`}
           checked={plugin.enabled}
           onCheckedChange={() => onToggle(plugin.id)}
         />
@@ -515,7 +513,6 @@ function ProviderAlertLevels({
       </select>
       <label className="mt-1.5 flex items-center gap-2 text-[13px] select-none text-foreground">
         <Checkbox
-          key={`alert-same-${id}-${!own}`}
           checked={!own}
           onCheckedChange={(checked) => setOwn(checked === true ? undefined : [...settings.levels])}
         />
@@ -694,7 +691,6 @@ function PanelSection() {
     <SettingsSection title={t("settings.panel.title")} description={t("settings.panel.desc")}>
       <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
         <Checkbox
-          key={`remember-position-${remember}`}
           checked={remember}
           className="mt-0.5"
           onCheckedChange={(checked) => void toggle(checked === true)}
@@ -733,7 +729,6 @@ function CardFeaturesSection() {
       <div className="space-y-2">
         <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
           <Checkbox
-            key={`live-sessions-${features.liveSessions}`}
             checked={features.liveSessions}
             className="mt-0.5"
             onCheckedChange={(checked) => update({ liveSessions: checked === true })}
@@ -744,7 +739,6 @@ function CardFeaturesSection() {
           <div className="ml-6 space-y-1.5">
             <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
               <Checkbox
-                key={`sessions-overview-${features.sessionsOnOverview}`}
                 checked={features.sessionsOnOverview}
                 className="mt-0.5"
                 onCheckedChange={(checked) => update({ sessionsOnOverview: checked === true })}
@@ -753,7 +747,6 @@ function CardFeaturesSection() {
             </label>
             <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
               <Checkbox
-                key={`cache-timer-${features.cacheTimer}`}
                 checked={features.cacheTimer}
                 className="mt-0.5"
                 onCheckedChange={(checked) => update({ cacheTimer: checked === true })}
@@ -762,7 +755,6 @@ function CardFeaturesSection() {
             </label>
             <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
               <Checkbox
-                key={`context-fill-${features.contextFill}`}
                 checked={features.contextFill}
                 className="mt-0.5"
                 onCheckedChange={(checked) => update({ contextFill: checked === true })}
@@ -773,7 +765,6 @@ function CardFeaturesSection() {
         )}
         <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
           <Checkbox
-            key={`spend-${features.spend}`}
             checked={features.spend}
             className="mt-0.5"
             onCheckedChange={(checked) => update({ spend: checked === true })}
@@ -788,7 +779,7 @@ function CardFeaturesSection() {
                 const on = !features.spendToolsOff.includes(tool.id);
                 return (
                   <label key={tool.id} className="flex items-center gap-2 text-[13px] select-none text-foreground">
-                    <Checkbox key={`${tool.id}-${on}`} checked={on} onCheckedChange={(checked) => toggleTool(tool.id, checked === true)} />
+                    <Checkbox checked={on} onCheckedChange={(checked) => toggleTool(tool.id, checked === true)} />
                     {tool.name}
                   </label>
                 );
@@ -796,7 +787,6 @@ function CardFeaturesSection() {
             </div>
             <label className="mt-1.5 flex items-start gap-2 text-[13px] select-none text-foreground">
               <Checkbox
-                key={`tokscale-${features.tokscale}`}
                 checked={features.tokscale}
                 className="mt-0.5"
                 onCheckedChange={(checked) => update({ tokscale: checked === true })}
@@ -810,7 +800,6 @@ function CardFeaturesSection() {
         )}
         <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
           <Checkbox
-            key={`year-${features.yearHeatmap}`}
             checked={features.yearHeatmap}
             className="mt-0.5"
             onCheckedChange={(checked) => update({ yearHeatmap: checked === true })}
@@ -819,7 +808,6 @@ function CardFeaturesSection() {
         </label>
         <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
           <Checkbox
-            key={`keep-usage-${features.keepUsage}`}
             checked={features.keepUsage}
             className="mt-0.5"
             onCheckedChange={(checked) => update({ keepUsage: checked === true })}
@@ -845,7 +833,6 @@ function WhatsNewSection() {
     <SettingsSection title={t("settings.whatsNew.title")}>
       <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
         <Checkbox
-          key={String(on)}
           checked={on}
           className="mt-0.5"
           onCheckedChange={(checked) => {
@@ -892,7 +879,6 @@ function UsageExportSection() {
       {result && <p className={cn("mt-1.5 break-all text-xs", result.ok ? "text-muted-foreground" : "text-destructive")}>{result.text}</p>}
       <label className="mt-2 flex items-start gap-2 text-[13px] select-none text-foreground">
         <Checkbox
-          key={`auto-export-${features.autoExport}`}
           checked={features.autoExport}
           className="mt-0.5"
           onCheckedChange={(checked) => {
@@ -930,7 +916,6 @@ function SubscriptionsSection({ plugins }: { plugins: PluginConfig[] }) {
     <SettingsSection title={t("settings.plans.title")} description={t("settings.plans.desc")}>
       <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
         <Checkbox
-          key={`plan-multiple-${features.planMultiple}`}
           checked={features.planMultiple}
           className="mt-0.5"
           onCheckedChange={(checked) => {
@@ -975,7 +960,6 @@ function NotificationsSection({ plugins }: { plugins: PluginConfig[] }) {
     <SettingsSection title={t("settings.alerts.title")} description={t("settings.alerts.desc")}>
       <label className="flex items-center gap-2 text-[13px] select-none text-foreground">
         <Checkbox
-          key={`usage-alerts-${usageAlerts}`}
           checked={usageAlerts}
           onCheckedChange={(checked) => {
             const next = checked === true;
@@ -1266,7 +1250,6 @@ export function SettingsPage({
           {menubarIconStyle === "percent" && (
             <label className="mt-2 flex items-start gap-2 text-[13px] select-none text-foreground">
               <Checkbox
-                key={`tray-pace-color-${trayPercentColor === TRAY_PACE_COLOR}`}
                 checked={trayPercentColor === TRAY_PACE_COLOR}
                 className="mt-0.5"
                 onCheckedChange={(checked) =>
@@ -1328,6 +1311,7 @@ export function SettingsPage({
               </SortableContext>
             </DndContext>
           </div>
+          <FindTools />
         </SettingsSection>
 
         <AccountsSection onAccountsChanged={onAccountsChanged} />
@@ -1353,7 +1337,6 @@ export function SettingsPage({
         <SettingsSection title={t("settings.startOnLogin.title")} description={t("settings.startOnLogin.desc")}>
           <label className="flex items-center gap-2 text-[13px] select-none text-foreground">
             <Checkbox
-              key={`start-on-login-${startOnLogin}`}
               checked={startOnLogin}
               onCheckedChange={(checked) => onStartOnLoginChange(checked === true)}
             />

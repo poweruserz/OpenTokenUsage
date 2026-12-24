@@ -1175,4 +1175,20 @@ describe("groupLinesByType", () => {
     expect(groups[2].kind).toBe("other")
     expect(groups[2].lines).toHaveLength(1)
   })
+
+  it("keeps the sign-in button and says the age when the card still has old usage", () => {
+    render(
+      <ProviderCard
+        name="Codex"
+        pluginId="codex"
+        displayMode="used"
+        error="Not logged in. Run `codex` to authenticate."
+        lastUpdatedAt={Date.now() - 3 * 3_600_000}
+        lines={[{ type: "text", label: "Label", value: "Value" }]}
+      />
+    )
+    expect(screen.getByText("Value")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /codex/ })).toBeInTheDocument()
+    expect(screen.getAllByText("Updated 3h ago").length).toBeGreaterThan(0)
+  })
 })

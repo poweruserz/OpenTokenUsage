@@ -692,6 +692,10 @@ export const tr: Messages = {
   "settings.plugins.notInTray": "Bildirim alanı simgesinde gizli. Göstermek için tıklayın.",
 
   "overview.noProviders": "Etkin sağlayıcı yok",
+  "tools.find": "Araçlarımı bul",
+  "tools.searching": "Yapay zekâ araçlarınız aranıyor…",
+  "tools.found": "Açıldı: {names}",
+  "tools.noneFound": "Yeni bir araç bulunamadı. Önce aracın kendi uygulamasında veya CLI'ında oturum açın, sonra yeniden arayın.",
   "status.minor": "Hizmette aksama",
   "status.major": "Kısmi kesinti",
   "status.critical": "Büyük kesinti",

@@ -692,6 +692,10 @@ export const fr: Messages = {
   "settings.plugins.notInTray": "Masqué dans l'icône de la zone de notification. Cliquez pour l'y afficher.",
 
   "overview.noProviders": "Aucun fournisseur activé",
+  "tools.find": "Rechercher mes outils",
+  "tools.searching": "Recherche de vos outils IA…",
+  "tools.found": "Activé : {names}",
+  "tools.noneFound": "Rien de nouveau. Connectez-vous d'abord dans l'application ou la CLI de l'outil, puis relancez la recherche.",
   "status.minor": "Service dégradé",
   "status.major": "Panne partielle",
   "status.critical": "Panne majeure",

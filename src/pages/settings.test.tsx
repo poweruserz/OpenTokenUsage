@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { cleanup, render, screen, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import userEvent from "@testing-library/user-event"
@@ -510,5 +511,21 @@ describe("SettingsPage", () => {
     expect(screen.getByText(/Checks every 2 minutes after usage changes/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole("radio", { name: "15 min" }))
     expect(onAutoUpdateIntervalChange).toHaveBeenCalledWith(15)
+  })
+
+  it("keeps keyboard focus on a checkbox after Space", async () => {
+    function Page() {
+      const [on, setOn] = useState(false)
+      return <SettingsPage {...defaultProps} startOnLogin={on} onStartOnLoginChange={setOn} />
+    }
+    render(<Page />)
+    await userEvent.click(screen.getByRole("tab", { name: "App" }))
+    const box = screen.getByRole("checkbox", { name: "Start on login" })
+    box.focus()
+    await userEvent.keyboard(" ")
+    expect(box).toBeChecked()
+    expect(box).toHaveFocus()
+    await userEvent.keyboard(" ")
+    expect(box).not.toBeChecked()
   })
 })
