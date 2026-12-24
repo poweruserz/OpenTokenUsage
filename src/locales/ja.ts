@@ -30,6 +30,7 @@ export const messages: Messages = {
   "nav.home": "ホーム",
   "nav.help": "ヘルプ",
   "nav.settings": "設定",
+  "settings.loadFailed": "設定を読み込めませんでした。",
   "nav.refreshUsage": "使用状況を更新",
   "nav.disablePlugin": "プラグインを無効にする",
   "nav.inspect": "要素の検査",

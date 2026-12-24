@@ -30,6 +30,7 @@ export const messages: Messages = {
   "nav.home": "Startseite",
   "nav.help": "Hilfe",
   "nav.settings": "Einstellungen",
+  "settings.loadFailed": "Die Einstellungen konnten nicht geladen werden.",
   "nav.refreshUsage": "Nutzung aktualisieren",
   "nav.disablePlugin": "Plug-In deaktivieren",
   "nav.inspect": "Element untersuchen",

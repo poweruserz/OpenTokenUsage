@@ -28,6 +28,7 @@ export const en = {
   "nav.home": "Home",
   "nav.help": "Help",
   "nav.settings": "Settings",
+  "settings.loadFailed": "Couldn't load Settings.",
   "nav.refreshUsage": "Refresh usage",
   "nav.disablePlugin": "Disable plugin",
   "nav.inspect": "Inspect element",
