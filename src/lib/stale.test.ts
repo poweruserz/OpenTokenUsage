@@ -46,9 +46,6 @@ describe("staleSince", () => {
     expect(staleSince(state({ error: "Offline", lastUpdatedAt: at }), null, now)).toBe(at)
     // Still while the next check loads, which clears the error.
     expect(staleSince({ ...state({ lastUpdatedAt: at }), failing: true }, null, now)).toBe(at)
-    // A stopped WSL card keeps its last answer without an error.
-    const wsl = output(undefined, { providerId: "claude-wsl-1a2b3c4d", staleSince: at })
-    expect(staleSince(state({ data: wsl, lastUpdatedAt: at }), null, now)).toBe(at)
     // Claude and Muse read their endpoint seldom: an answer kept from the last good read is no failure.
     expect(staleSince(state({ data: output(undefined, { staleSince: at }), lastUpdatedAt: at }), null, now)).toBeUndefined()
   })

@@ -31,6 +31,16 @@ describe("useProbeState", () => {
     expect(result.current.pluginStates["claude-wsl-1a2b3c4d"]?.lastUpdatedAt).toBe(1_000)
   })
 
+  it("tells a stopped WSL card's old answer from one a working plugin kept a few minutes", () => {
+    const { result } = renderHook(() => useProbeState({}))
+    const card = { providerId: "claude-wsl-1a2b3c4d", displayName: "Claude · WSL", lines: [], iconUrl: "" }
+    const failing = () => result.current.pluginStates[card.providerId]?.failing
+    act(() => result.current.handleProbeResult({ ...card, staleSince: Date.now() - 9 * 60_000 }))
+    expect(failing()).toBe(false)
+    act(() => result.current.handleProbeResult({ ...card, staleSince: Date.now() - 3 * 3_600_000 }))
+    expect(failing()).toBe(true)
+  })
+
   it("remembers through a retry that checks were failing, until one works", () => {
     const { result } = renderHook(() => useProbeState({}))
     const output = (text?: string) => ({

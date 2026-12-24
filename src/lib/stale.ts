@@ -1,4 +1,3 @@
-import { isWslId } from "@/lib/accounts"
 import { t } from "@/lib/i18n"
 import type { PluginOutput } from "@/lib/plugin-types"
 
@@ -24,10 +23,7 @@ export type StaleCheckState = {
 export function staleSince(state: StaleCheckState | undefined, resetsAt: string | null | undefined, nowMs: number): number | undefined {
   const at = state?.lastUpdatedAt ?? state?.data?.staleSince
   if (!state?.data || at == null) return undefined
-  // A stopped WSL card keeps its last answer without an error. Elsewhere `data.staleSince` only means a
-  // plugin that reads its endpoint seldom (Claude, Muse) answered from its last good read.
-  const wslStopped = isWslId(state.data.providerId) && state.data.staleSince != null
-  const failing = Boolean(state.error || state.failing || wslStopped) && nowMs - at > STALE_AFTER_MS
+  const failing = Boolean(state.error || state.failing) && nowMs - at > STALE_AFTER_MS
   const resetAt = resetsAt ? Date.parse(resetsAt) : Number.NaN
   // Only a reset since the last check: a provider may itself report one that has passed.
   const reset = resetAt > at && nowMs - resetAt > RESET_GRACE_MS
