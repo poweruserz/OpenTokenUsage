@@ -1,6 +1,7 @@
 import { renderHook, act } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 import { useProbeState } from "@/hooks/app/use-probe-state"
+import { staleSince } from "@/lib/stale"
 
 describe("useProbeState", () => {
   it("updates pluginStatesRef synchronously when marking plugins loading", () => {
@@ -37,8 +38,13 @@ describe("useProbeState", () => {
     const failing = () => result.current.pluginStates[card.providerId]?.failing
     act(() => result.current.handleProbeResult({ ...card, staleSince: Date.now() - 9 * 60_000 }))
     expect(failing()).toBe(false)
-    act(() => result.current.handleProbeResult({ ...card, staleSince: Date.now() - 3 * 3_600_000 }))
+    // Fades on time even when no other check comes before it is 30 minutes old.
+    const at = Date.now() - 20 * 60_000
+    act(() => result.current.handleProbeResult({ ...card, staleSince: at }))
     expect(failing()).toBe(true)
+    const state = result.current.pluginStates[card.providerId]
+    expect(staleSince(state, null, Date.now())).toBeUndefined()
+    expect(staleSince(state, null, Date.now() + 15 * 60_000)).toBe(at)
   })
 
   it("remembers through a retry that checks were failing, until one works", () => {

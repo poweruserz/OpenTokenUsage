@@ -3,6 +3,11 @@ import type { PluginOutput } from "@/lib/plugin-types"
 
 /** Failed checks leave a value alone this long: one lost connection is no news. */
 export const STALE_AFTER_MS = 30 * 60_000
+/**
+ * An answer older than this when it arrives is a stopped WSL card's last one: a working plugin that reads
+ * its endpoint seldom keeps one for 10 minutes at most (`MIN_READ_GAP_MS` in Claude's and Muse's plugin.js).
+ */
+export const KEPT_ANSWER_MAX_MS = 15 * 60_000
 /** A limit that has reset waits this long for the next check before its old value counts as stale. */
 const RESET_GRACE_MS = 5 * 60_000
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { PluginOutput } from "@/lib/plugin-types"
 import type { PluginState } from "@/hooks/app/types"
-import { STALE_AFTER_MS } from "@/lib/stale"
+import { KEPT_ANSWER_MAX_MS } from "@/lib/stale"
 
 type UseProbeStateArgs = {
   onProbeResult?: () => void
@@ -91,9 +91,7 @@ export function useProbeState({ onProbeResult }: UseProbeStateArgs) {
             data: errorMessage ? (existing?.data ?? null) : output,
             loading: false,
             error: errorMessage,
-            // An answer already old when it arrives is a stopped WSL card's last one. A working plugin
-            // that reads its endpoint seldom (Claude, Muse) keeps one for 10 minutes at most.
-            failing: !errorMessage && output.staleSince != null && now - output.staleSince > STALE_AFTER_MS,
+            failing: !errorMessage && output.staleSince != null && now - output.staleSince > KEPT_ANSWER_MAX_MS,
             lastManualRefreshAt: !errorMessage && isManual
               ? now
               : existing?.lastManualRefreshAt ?? null,
