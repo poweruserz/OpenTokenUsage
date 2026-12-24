@@ -6,6 +6,7 @@
   // The first version with `agy usage`.
   var OUTDATED = "Antigravity CLI 1.5.22+ not installed. Install Antigravity CLI 1.5.22+ to get started."
   var SIGNED_OUT = "Not logged in. Run `agy` to authenticate."
+  var EXPIRED = "Session expired. Run `agy` to log in again."
   var UNAVAILABLE = "Antigravity quota data unavailable. Try again later."
 
   // Access tokens that versions up to 0.10.0 saved here.
@@ -95,11 +96,12 @@
   function probe(ctx) {
     purgeOldTokens(ctx)
 
-    // { status: "ok", stdout } | { status: "not_found" } | { status: "outdated" } | { status: "failed", authFailed }
+    // { status: "ok", stdout } | { status: "not_found" } | { status: "outdated" | "signed_out" | "expired" | "failed" }
     var answer = ctx.util.tryParseJson(ctx.host.agyCli.usage()) || {}
     if (answer.status === "not_found") throw NOT_INSTALLED
     if (answer.status === "outdated") throw OUTDATED
-    if (answer.authFailed) throw SIGNED_OUT
+    if (answer.status === "signed_out") throw SIGNED_OUT
+    if (answer.status === "expired") throw EXPIRED
 
     var usage = answer.status === "ok" ? ctx.util.tryParseJson(answer.stdout) : null
     var groups = usage && usage.command && usage.command.data && usage.command.data.groups

@@ -80,8 +80,9 @@ describe("antigravity plugin", () => {
   it.each([
     ["agy isn't installed", { status: "not_found" }, "Antigravity CLI not installed. Install Antigravity CLI to get started."],
     ["agy has no usage command yet", { status: "outdated" }, "Antigravity CLI 1.5.22+ not installed. Install Antigravity CLI 1.5.22+ to get started."],
-    ["agy is signed out", { status: "failed", authFailed: true }, "Not logged in. Run `agy` to authenticate."],
-    ["agy fails for another reason", { status: "failed", authFailed: false }, "Antigravity quota data unavailable. Try again later."],
+    ["agy is signed out", { status: "signed_out" }, "Not logged in. Run `agy` to authenticate."],
+    ["agy's sign-in was refused", { status: "expired" }, "Session expired. Run `agy` to log in again."],
+    ["agy fails for another reason", { status: "failed" }, "Antigravity quota data unavailable. Try again later."],
     ["the answer isn't JSON", { status: "ok", stdout: "oops" }, "Antigravity quota data unavailable. Try again later."],
     ["the answer has no quota", { status: "ok", stdout: '{"status":"SUCCESS"}' }, "Antigravity quota data unavailable. Try again later."],
     ["no group has a metered quota", answer([{ name: "Shared pool", buckets: [] }]), "Antigravity quota data unavailable. Try again later."],
