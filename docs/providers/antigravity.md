@@ -44,6 +44,7 @@ line.
 | `agy` not found                           | "Antigravity CLI not installed. Install Antigravity CLI to get started."                       |
 | `agy` older than 1.5.22                   | "Antigravity CLI 1.5.22+ not installed. Install Antigravity CLI 1.5.22+ to get started."       |
 | `agy` signed out                          | "Not logged in. Run `agy` to authenticate."                                                    |
+| `agy`'s sign-in refused or expired        | "Session expired. Run `agy` to log in again."                                                  |
 | `agy` failed, timed out or gave no quota  | "Antigravity quota data unavailable. Try again later."                                         |
 
 An older `agy` is never asked for usage: it could take the word as a prompt and spend quota on it.

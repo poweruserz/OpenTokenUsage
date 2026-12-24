@@ -883,25 +883,22 @@ enum AgyCliResult {
     Ok { stdout: String },
     NotFound,
     Outdated,
-    Failed {
-        #[serde(rename = "authFailed")]
-        auth_failed: bool,
-    },
+    /// No sign-in at all: for the app, Antigravity isn't set up.
+    SignedOut,
+    /// A sign-in that was refused or ran out: the user has Antigravity.
+    Expired,
+    Failed,
 }
 
-/// The only place that decides whether `agy` failed for lack of a sign-in; the plugin gets the answer
-/// as `authFailed`.
-fn looks_like_agy_auth_error(text: &str) -> bool {
+/// Why `agy` failed, from its own words. Only this place reads them.
+fn agy_failure(text: &str) -> AgyCliResult {
     // An HTTP 407 or 511 comes from the network, not from the login.
     let lower = text
         .to_ascii_lowercase()
         .replace("proxy authentication required", "")
         .replace("network authentication required", "");
-    [
-        // Headless mode's documented error (antigravity.google/docs/cli/headless).
-        "authentication required",
-        // What `agy usage` prints instead (1.6.1): "Error: Please sign in to view account usage. ..."
-        "sign in to view account usage",
+    let says = |signs: &[&str]| signs.iter().any(|sign| lower.contains(sign));
+    if says(&[
         "unauthenticated",
         "unauthorized",
         "invalid_grant",
@@ -913,9 +910,18 @@ fn looks_like_agy_auth_error(text: &str) -> bool {
         "\"code\": 401",
         "\"code\":403",
         "\"code\": 403",
-    ]
-    .iter()
-    .any(|sign| lower.contains(sign))
+    ]) {
+        AgyCliResult::Expired
+    } else if says(&[
+        // Headless mode's documented error (antigravity.google/docs/cli/headless).
+        "authentication required",
+        // What `agy usage` prints instead (1.6.1): "Error: Please sign in to view account usage. ..."
+        "sign in to view account usage",
+    ]) {
+        AgyCliResult::SignedOut
+    } else {
+        AgyCliResult::Failed
+    }
 }
 
 /// `agy` writes its answer to stdout and its errors to stderr, with exit code 1 when signed out.
@@ -928,9 +934,7 @@ fn classify_agy_output(exited_ok: bool, stdout: &str, stderr: &str) -> AgyCliRes
             stdout: stdout.trim().to_string(),
         };
     }
-    AgyCliResult::Failed {
-        auth_failed: looks_like_agy_auth_error(stdout) || looks_like_agy_auth_error(stderr),
-    }
+    agy_failure(&format!("{stdout}\n{stderr}"))
 }
 
 /// Whether the version `agy --version` names has `agy usage` (new in 1.5.22); `None` when it names none.
@@ -949,15 +953,17 @@ fn agy_failure_log(err: &std::io::Error) -> String {
     redact_log_message(&format!("[plugin:antigravity] agy usage failed: {err}"))
 }
 
+/// Where Google's installer puts `agy` on Windows, for when it isn't on this app's `PATH`.
+pub(crate) fn agy_install_dir() -> Option<PathBuf> {
+    let local_app_data = std::env::var_os("LOCALAPPDATA")?;
+    Some(PathBuf::from(local_app_data).join("agy").join("bin"))
+}
+
 /// `timeout` covers all of it, the wait for the last output included.
 fn run_agy_usage_json(timeout: Duration) -> AgyCliResult {
     let mut candidates: Vec<String> = vec!["agy".to_string()];
-    #[cfg(windows)]
-    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-        let fallback = PathBuf::from(local_app_data).join("agy").join("bin").join("agy.exe");
-        if fallback.is_file() {
-            candidates.push(fallback.to_string_lossy().into_owned());
-        }
+    if let Some(fallback) = agy_install_dir().map(|dir| dir.join("agy.exe")).filter(|exe| exe.is_file()) {
+        candidates.push(fallback.to_string_lossy().into_owned());
     }
 
     let start = Instant::now();
@@ -996,7 +1002,7 @@ fn run_agy_usage_json(timeout: Duration) -> AgyCliResult {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
             Err(err) => {
                 log::warn!("{}", agy_failure_log(&err));
-                return AgyCliResult::Failed { auth_failed: false };
+                return AgyCliResult::Failed;
             }
         }
     }
@@ -1018,11 +1024,11 @@ fn inject_agy_cli<'js>(
                 Some(timeout) => run_agy_usage_json(timeout),
                 None => {
                     log::warn!("[plugin:antigravity] agy usage skipped: no probe time left");
-                    AgyCliResult::Failed { auth_failed: false }
+                    AgyCliResult::Failed
                 }
             };
             Ok(serde_json::to_string(&result)
-                .unwrap_or_else(|_| r#"{"status":"failed","authFailed":false}"#.to_string()))
+                .unwrap_or_else(|_| r#"{"status":"failed"}"#.to_string()))
         })?,
     )?;
     host.set("agyCli", agy_cli)?;
@@ -6355,34 +6361,32 @@ wait
 
     #[test]
     fn agy_output_is_classified_from_both_streams() {
-        let auth_failed = |exited_ok, stdout: &str, stderr: &str| {
-            match classify_agy_output(exited_ok, stdout, stderr) {
-                AgyCliResult::Failed { auth_failed } => auth_failed,
-                _ => panic!("expected a failure for {stdout:?} / {stderr:?}"),
-            }
+        let status = |exited_ok, stdout: &str, stderr: &str| {
+            serde_json::to_value(classify_agy_output(exited_ok, stdout, stderr)).unwrap()["status"]
+                .as_str()
+                .unwrap()
+                .to_string()
         };
         // Signed out: agy 1.6.1's own words, then the documented headless error, both on stderr.
-        assert!(auth_failed(
-            false,
-            "",
-            "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\n"
-        ));
-        assert!(auth_failed(false, "", "Error: authentication required. Run 'agy' to log in.\n"));
-        assert!(auth_failed(
-            false,
-            r#"{"error":{"code":401,"status":"UNAUTHENTICATED"}}"#,
-            ""
-        ));
-        assert!(auth_failed(
-            true,
-            r#"{"status":"ERROR","error":"invalid_grant: token expired"}"#,
-            ""
-        ));
+        assert_eq!(
+            status(
+                false,
+                "",
+                "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\n"
+            ),
+            "signed_out"
+        );
+        assert_eq!(status(false, "", "Error: authentication required. Run 'agy' to log in.\n"), "signed_out");
 
-        assert!(!auth_failed(false, "", "Error: connection timed out"));
-        assert!(!auth_failed(false, "", "Error: Proxy Authentication Required"));
-        assert!(!auth_failed(false, "", "Error: Network Authentication Required"));
-        assert!(!auth_failed(true, "", ""));
+        // A sign-in that was refused still means the user has Antigravity.
+        assert_eq!(status(false, r#"{"error":{"code":401,"status":"UNAUTHENTICATED"}}"#, ""), "expired");
+        assert_eq!(status(true, r#"{"status":"ERROR","error":"invalid_grant: token expired"}"#, ""), "expired");
+        assert_eq!(status(false, "", "Error: authentication required: invalid_grant"), "expired");
+
+        assert_eq!(status(false, "", "Error: connection timed out"), "failed");
+        assert_eq!(status(false, "", "Error: Proxy Authentication Required"), "failed");
+        assert_eq!(status(false, "", "Error: Network Authentication Required"), "failed");
+        assert_eq!(status(true, "", ""), "failed");
 
         let answer = r#"{"status":"SUCCESS","command":{}}"#;
         assert!(matches!(
