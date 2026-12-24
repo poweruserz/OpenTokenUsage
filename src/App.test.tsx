@@ -271,6 +271,8 @@ vi.mock("@/lib/settings", async () => {
 })
 
 import { App } from "@/App"
+// Loaded up front: the app imports it on the first click, which can outlast findBy's second on a busy PC.
+import "@/pages/settings"
 
 /** Checkbox of the last provider row in Settings > Providers. */
 async function lastProviderCheckbox() {
