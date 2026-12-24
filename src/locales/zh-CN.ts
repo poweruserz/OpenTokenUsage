@@ -637,6 +637,7 @@ export const messages: Messages = {
   "settings.language.title": "语言",
   "settings.language.desc": "应用界面的显示语言",
   "settings.language.system": "Windows 默认",
+  "settings.language.loadFailed": "无法加载所选语言。",
   "settings.shortcut.title": "全局快捷键",
   "settings.shortcut.desc": "在任何位置显示面板",
   "settings.shortcut.pressKeys": "请按键…",

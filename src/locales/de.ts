@@ -637,6 +637,7 @@ export const messages: Messages = {
   "settings.language.title": "Sprache",
   "settings.language.desc": "Sprache der App-Texte",
   "settings.language.system": "Windows-Standard",
+  "settings.language.loadFailed": "Die ausgewählte Sprache konnte nicht geladen werden.",
   "settings.shortcut.title": "Globale Tastenkombination",
   "settings.shortcut.desc": "Bereich von überall aus anzeigen",
   "settings.shortcut.pressKeys": "Tasten drücken…",

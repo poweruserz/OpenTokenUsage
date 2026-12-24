@@ -637,6 +637,7 @@ export const messages: Messages = {
   "settings.language.title": "言語",
   "settings.language.desc": "アプリの表示言語",
   "settings.language.system": "Windows の既定",
+  "settings.language.loadFailed": "選択した言語を読み込めませんでした。",
   "settings.shortcut.title": "グローバル ショートカット",
   "settings.shortcut.desc": "どこからでもパネルを表示",
   "settings.shortcut.pressKeys": "キーを押してください…",

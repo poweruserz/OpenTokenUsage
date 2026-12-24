@@ -42,6 +42,8 @@ vi.mock("@dnd-kit/utilities", () => ({
 }))
 
 import { SettingsPage } from "@/pages/settings"
+import { LANGUAGES, useLocaleStore } from "@/lib/i18n"
+import * as settings from "@/lib/settings"
 import { DEFAULT_ALERT_SETTINGS, DEFAULT_DESKTOP_WIDGETS } from "@/lib/settings"
 import { useAppPreferencesStore } from "@/stores/app-preferences-store"
 
@@ -87,6 +89,29 @@ afterEach(() => {
 const openCategory = (name: string) => userEvent.click(screen.getByRole("tab", { name }))
 
 describe("SettingsPage", () => {
+  it("shows a failed language load without saving it and clears the error on success", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const save = vi.spyOn(settings, "saveLanguage").mockResolvedValue(undefined)
+    vi.spyOn(LANGUAGES.find((l) => l.code === "de-DE")!, "load").mockRejectedValueOnce(new Error("missing file"))
+    const previous = useLocaleStore.getState().preference
+    try {
+      render(<SettingsPage {...defaultProps} />)
+      await openCategory("App")
+      const picker = screen.getByRole("combobox", { name: "Language" })
+      await userEvent.selectOptions(picker, "de-DE")
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the selected language.")
+      expect(picker).toHaveValue(previous)
+      expect(save).not.toHaveBeenCalled()
+
+      await userEvent.selectOptions(picker, "en-US")
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+      expect(save).toHaveBeenCalledExactlyOnceWith("en-US")
+    } finally {
+      cleanup()
+      await useLocaleStore.getState().setPreference(previous)
+    }
+  })
+
   it("shows one group of settings at a time, usage first", async () => {
     render(<SettingsPage {...defaultProps} />)
     expect(screen.getByRole("tab", { name: "Usage" })).toHaveAttribute("aria-selected", "true")

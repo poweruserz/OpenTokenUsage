@@ -637,6 +637,7 @@ export const messages: Messages = {
   "settings.language.title": "Dil",
   "settings.language.desc": "Uygulama metinlerinin dili",
   "settings.language.system": "Windows varsayılanı",
+  "settings.language.loadFailed": "Seçilen dil yüklenemedi.",
   "settings.shortcut.title": "Genel kısayol",
   "settings.shortcut.desc": "Paneli her yerden göster",
   "settings.shortcut.pressKeys": "Tuşlara basın…",

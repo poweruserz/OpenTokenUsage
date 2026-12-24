@@ -207,7 +207,7 @@ describe("translatePluginError", () => {
   it("translates every known message in every other locale", async () => {
     for (const { code } of LANGUAGES) {
       if (code === "en-US") continue
-      expect(await useLocaleStore.getState().setPreference(code)).toBe(true)
+      expect(await useLocaleStore.getState().setPreference(code)).toBe("applied")
       expect(useLocaleStore.getState().catalog.pluginErrors).toBe(DICTS[code])
       for (const [message] of FIXTURES) {
         const out = translatePluginError(message)

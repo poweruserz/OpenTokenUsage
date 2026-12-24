@@ -637,6 +637,7 @@ export const messages: Messages = {
   "settings.language.title": "Langue",
   "settings.language.desc": "Langue d'affichage de l'application",
   "settings.language.system": "Langue de Windows",
+  "settings.language.loadFailed": "Impossible de charger la langue sélectionnée.",
   "settings.shortcut.title": "Raccourci global",
   "settings.shortcut.desc": "Afficher le panneau depuis n'importe où",
   "settings.shortcut.pressKeys": "Appuyez sur des touches…",

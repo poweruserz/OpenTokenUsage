@@ -31,10 +31,20 @@ describe("locales", () => {
     const { setPreference } = useLocaleStore.getState()
     const pending = setPreference("de-DE")
     const latest = setPreference("en-US")
-    expect(await latest).toBe(true)
-    expect(await pending).toBe(false)
+    expect(await latest).toBe("applied")
+    expect(await pending).toBe("superseded")
     expect(document.documentElement.lang).toBe("en-US")
     expect(t("tray.quit")).toBe(en["tray.quit"])
+  })
+
+  it("ignores a failed import when a newer language was chosen", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(LANGUAGES.find((l) => l.code === "de-DE")!, "load").mockRejectedValueOnce(new Error("missing file"))
+    const { setPreference } = useLocaleStore.getState()
+    const pending = setPreference("de-DE")
+    const latest = setPreference("en-US")
+    expect(await pending).toBe("superseded")
+    expect(await latest).toBe("applied")
   })
 
   it("keeps the previous language when a translation file fails to load", async () => {
@@ -45,7 +55,7 @@ describe("locales", () => {
     await setPreference("fr-FR")
     try {
       const previous = useLocaleStore.getState()
-      expect(await setPreference("de-DE")).toBe(false)
+      expect(await setPreference("de-DE")).toBe("failed")
       expect(log).toHaveBeenCalledWith(expect.stringContaining("de-DE"), error)
       expect(useLocaleStore.getState()).toBe(previous)
       expect(document.documentElement.lang).toBe("fr-FR")

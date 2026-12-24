@@ -82,7 +82,7 @@ type LocaleStore = {
   preference: LanguagePreference
   locale: LanguageCode
   catalog: Catalog
-  setPreference: (preference: LanguagePreference) => Promise<boolean>
+  setPreference: (preference: LanguagePreference) => Promise<"applied" | "superseded" | "failed">
 }
 
 // A slower import must not overwrite a newer choice or get saved by the picker.
@@ -101,11 +101,11 @@ export const useLocaleStore = create<LocaleStore>((set) => ({
       catalog = await language.load()
     } catch (error) {
       console.error(`Failed to load translations for ${locale}:`, error)
-      return false
+      return request === latestRequest ? "failed" : "superseded"
     }
-    if (request !== latestRequest) return false
+    if (request !== latestRequest) return "superseded"
     if (typeof document !== "undefined") document.documentElement.lang = locale
     set({ preference, locale, catalog })
-    return true
+    return "applied"
   },
 }))

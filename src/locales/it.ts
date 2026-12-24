@@ -637,6 +637,7 @@ export const messages: Messages = {
   "settings.language.title": "Lingua",
   "settings.language.desc": "Lingua di visualizzazione dell'app",
   "settings.language.system": "Predefinita di Windows",
+  "settings.language.loadFailed": "Impossibile caricare la lingua selezionata.",
   "settings.shortcut.title": "Scelta rapida globale",
   "settings.shortcut.desc": "Mostra il pannello da qualsiasi punto",
   "settings.shortcut.pressKeys": "Premi i tasti…",

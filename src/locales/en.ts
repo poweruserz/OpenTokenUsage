@@ -635,6 +635,7 @@ export const en = {
   "settings.language.title": "Language",
   "settings.language.desc": "Language of the app's text",
   "settings.language.system": "Windows default",
+  "settings.language.loadFailed": "Couldn't load the selected language.",
   "settings.shortcut.title": "Global shortcut",
   "settings.shortcut.desc": "Show the panel from anywhere",
   "settings.shortcut.pressKeys": "Press keys…",
