@@ -3,8 +3,9 @@ import type { ActiveView } from "@/components/side-nav"
 
 type AppUiStore = {
   activeView: ActiveView
+  settingsPage: typeof import("@/pages/settings").SettingsPage | null
   showAbout: boolean
-  setActiveView: (view: ActiveView) => void
+  setActiveView: (view: ActiveView) => Promise<void>
   setShowAbout: (value: boolean) => void
   resetState: () => void
 }
@@ -12,11 +13,32 @@ type AppUiStore = {
 const initialState = {
   activeView: "home" as ActiveView,
   showAbout: false,
+  settingsPage: null,
 }
 
-export const useAppUiStore = create<AppUiStore>((set) => ({
+let navigation = 0
+
+export const useAppUiStore = create<AppUiStore>((set, get) => ({
   ...initialState,
-  setActiveView: (view) => set({ activeView: view }),
+  setActiveView: async (view) => {
+    const request = ++navigation
+    if (view !== "settings" || get().settingsPage) {
+      set({ activeView: view })
+      return
+    }
+
+    // The panel resizes to its content. Keep the current view until Settings can render.
+    let settingsPage = null
+    try {
+      settingsPage = (await import("@/pages/settings")).SettingsPage
+    } catch (error) {
+      console.error("Failed to load Settings:", error)
+    }
+    if (request === navigation) set({ activeView: view, settingsPage })
+  },
   setShowAbout: (value) => set({ showAbout: value }),
-  resetState: () => set(initialState),
+  resetState: () => {
+    navigation++
+    set(initialState)
+  },
 }))

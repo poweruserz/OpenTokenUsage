@@ -408,10 +408,17 @@ function SortablePluginItem({
 function LanguageSection() {
   const preference = useLocaleStore((state) => state.preference);
   const setPreference = useLocaleStore((state) => state.setPreference);
+  const [loadFailed, setLoadFailed] = useState(false);
   const systemLanguage = LANGUAGES.find((l) => l.code === resolveLanguage("system"));
 
-  const handleChange = (value: LanguagePreference) => {
-    setPreference(value);
+  const handleChange = async (value: LanguagePreference) => {
+    setLoadFailed(false);
+    const result = await setPreference(value);
+    if (result === "superseded") return;
+    if (result === "failed") {
+      setLoadFailed(true);
+      return;
+    }
     void saveLanguage(value).catch((error) => {
       console.error("Failed to save language:", error);
     });
@@ -435,6 +442,7 @@ function LanguageSection() {
           </option>
         ))}
       </select>
+      {loadFailed && <p role="alert" className="mt-1.5 text-xs text-destructive">{t("settings.language.loadFailed")}</p>}
     </SettingsSection>
   );
 }

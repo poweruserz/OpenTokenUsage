@@ -1,6 +1,8 @@
 import type { Messages } from "@/locales/en"
 
-export const fr: Messages = {
+export { default as pluginErrors } from "./plugin-errors/fr-FR"
+
+export const messages: Messages = {
   "banked.available": "{count} disponibles",
   "banked.expiresIn": "{count} réinitialisation(s) expirent dans {time}",
   "banked.unknownExpiry": "{count} réinitialisation(s) : expiration inconnue",
@@ -28,6 +30,7 @@ export const fr: Messages = {
   "nav.home": "Accueil",
   "nav.help": "Aide",
   "nav.settings": "Paramètres",
+  "settings.loadFailed": "Impossible de charger les paramètres.",
   "nav.refreshUsage": "Actualiser l'utilisation",
   "nav.disablePlugin": "Désactiver le plug-in",
   "nav.inspect": "Inspecter l'élément",
@@ -635,6 +638,7 @@ export const fr: Messages = {
   "settings.language.title": "Langue",
   "settings.language.desc": "Langue d'affichage de l'application",
   "settings.language.system": "Langue de Windows",
+  "settings.language.loadFailed": "Impossible de charger la langue sélectionnée.",
   "settings.shortcut.title": "Raccourci global",
   "settings.shortcut.desc": "Afficher le panneau depuis n'importe où",
   "settings.shortcut.pressKeys": "Appuyez sur des touches…",

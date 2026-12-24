@@ -2,6 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { error as logError, warn as logWarn } from "@tauri-apps/plugin-log";
 import { App } from "./App";
+import { loadLanguage } from "./lib/settings";
+import { useLocaleStore } from "./lib/i18n";
 import "./index.css";
 
 // Forward console.error and console.warn to Tauri log file
@@ -29,8 +31,18 @@ console.warn = (...args: unknown[]) => {
   logWarn(args.map(stringify).join(" ")).catch(() => {});
 };
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+// Resolve the saved language before the first render and the first native tray update.
+async function start() {
+  const preference = await loadLanguage().catch((error) => {
+    console.error("Failed to load language:", error);
+    return "system" as const;
+  });
+  await useLocaleStore.getState().setPreference(preference);
+  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+}
+
+void start();

@@ -85,12 +85,27 @@ describe("AppContent", () => {
     expect(overviewPageMock).toHaveBeenCalledTimes(1)
   })
 
-  it("renders settings page for settings view", () => {
+  it("renders settings page for settings view", async () => {
     useAppUiStore.getState().setActiveView("settings")
     render(<AppContent {...createProps()} />)
 
-    expect(screen.getByTestId("settings-page")).toBeInTheDocument()
+    expect(await screen.findByTestId("settings-page")).toBeInTheDocument()
     expect(settingsPageMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the current view while loading and respects a later navigation", async () => {
+    const { setActiveView } = useAppUiStore.getState()
+    const pending = setActiveView("settings")
+    expect(useAppUiStore.getState().activeView).toBe("home")
+    setActiveView("codex")
+    await pending
+    expect(useAppUiStore.getState().activeView).toBe("codex")
+  })
+
+  it("shows an inline error if the Settings module failed to load", () => {
+    useAppUiStore.setState({ activeView: "settings", settingsPage: null })
+    render(<AppContent {...createProps()} />)
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load Settings.")
   })
 
   it("passes retry callback for provider detail view", () => {

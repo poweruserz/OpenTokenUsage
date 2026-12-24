@@ -1,6 +1,8 @@
 import type { Messages } from "@/locales/en"
 
-export const de: Messages = {
+export { default as pluginErrors } from "./plugin-errors/de-DE"
+
+export const messages: Messages = {
   "banked.available": "{count} verfügbar",
   "banked.expiresIn": "{count} Reset(s) verfallen in {time}",
   "banked.unknownExpiry": "{count} Reset(s): Ablaufdatum unbekannt",
@@ -28,6 +30,7 @@ export const de: Messages = {
   "nav.home": "Startseite",
   "nav.help": "Hilfe",
   "nav.settings": "Einstellungen",
+  "settings.loadFailed": "Die Einstellungen konnten nicht geladen werden.",
   "nav.refreshUsage": "Nutzung aktualisieren",
   "nav.disablePlugin": "Plug-In deaktivieren",
   "nav.inspect": "Element untersuchen",
@@ -635,6 +638,7 @@ export const de: Messages = {
   "settings.language.title": "Sprache",
   "settings.language.desc": "Sprache der App-Texte",
   "settings.language.system": "Windows-Standard",
+  "settings.language.loadFailed": "Die ausgewählte Sprache konnte nicht geladen werden.",
   "settings.shortcut.title": "Globale Tastenkombination",
   "settings.shortcut.desc": "Bereich von überall aus anzeigen",
   "settings.shortcut.pressKeys": "Tasten drücken…",

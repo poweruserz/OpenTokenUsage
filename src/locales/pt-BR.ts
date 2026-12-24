@@ -1,6 +1,8 @@
 import type { Messages } from "@/locales/en"
 
-export const ptBR: Messages = {
+export { default as pluginErrors } from "./plugin-errors/pt-BR"
+
+export const messages: Messages = {
   "banked.available": "{count} disponíveis",
   "banked.expiresIn": "{count} redefinições expiram em {time}",
   "banked.unknownExpiry": "{count} redefinições: validade desconhecida",
@@ -28,6 +30,7 @@ export const ptBR: Messages = {
   "nav.home": "Início",
   "nav.help": "Ajuda",
   "nav.settings": "Configurações",
+  "settings.loadFailed": "Não foi possível carregar as configurações.",
   "nav.refreshUsage": "Atualizar uso",
   "nav.disablePlugin": "Desativar plug-in",
   "nav.inspect": "Inspecionar elemento",
@@ -635,6 +638,7 @@ export const ptBR: Messages = {
   "settings.language.title": "Idioma",
   "settings.language.desc": "Idioma dos textos do aplicativo",
   "settings.language.system": "Padrão do Windows",
+  "settings.language.loadFailed": "Não foi possível carregar o idioma selecionado.",
   "settings.shortcut.title": "Atalho global",
   "settings.shortcut.desc": "Mostre o painel de qualquer lugar",
   "settings.shortcut.pressKeys": "Pressione as teclas…",
