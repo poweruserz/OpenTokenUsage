@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "Haz clic para asignar",
   "settings.shortcut.record": "Presiona las teclas para grabar el método abreviado",
   "settings.shortcut.clear": "Borrar método abreviado",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "Presiona Esc mientras grabas para borrarlo.",
   "settings.startOnLogin.title": "Inicio automático",
   "settings.startOnLogin.desc": "Abrir OpenTokenUsage al iniciar sesión en Windows",

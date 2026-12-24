@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "클릭하여 설정",
   "settings.shortcut.record": "바로 가기 키를 기록하려면 키를 누르세요",
   "settings.shortcut.clear": "바로 가기 키 지우기",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "기록 중에 Esc 키를 누르면 지워집니다.",
   "settings.startOnLogin.title": "시작 프로그램",
   "settings.startOnLogin.desc": "Windows에 로그인할 때 OpenTokenUsage 열기",

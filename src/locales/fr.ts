@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "Cliquez pour définir",
   "settings.shortcut.record": "Appuyez sur les touches du raccourci",
   "settings.shortcut.clear": "Effacer le raccourci",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "Appuyez sur Échap pendant l'enregistrement pour effacer.",
   "settings.startOnLogin.title": "Démarrage",
   "settings.startOnLogin.desc": "Ouvrir OpenTokenUsage lorsque vous vous connectez à Windows",

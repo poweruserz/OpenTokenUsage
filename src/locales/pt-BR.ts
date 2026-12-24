@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "Clique para definir",
   "settings.shortcut.record": "Pressione as teclas para gravar o atalho",
   "settings.shortcut.clear": "Limpar atalho",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "Pressione Esc durante a gravação para limpar.",
   "settings.startOnLogin.title": "Inicialização",
   "settings.startOnLogin.desc": "Abrir o OpenTokenUsage ao entrar no Windows",

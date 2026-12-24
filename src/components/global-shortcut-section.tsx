@@ -9,27 +9,19 @@ import { t } from "@/lib/i18n"
 // e.g., "CommandOrControl+Shift+U" -> "Ctrl + Shift + U"
 function formatShortcutForDisplay(shortcut: string): string {
   return shortcut
-    .replace(/CommandOrControl|Command|Control/g, "Ctrl")
+    .replace(/\b(CommandOrControl|Control)\b/gi, "Ctrl")
+    .replace(/\b(Super|Command|Cmd)\b/gi, t("settings.shortcut.win"))
     .replace(/Option/g, "Alt")
     .replace(/\+/g, " + ")
 }
 
-// Modifier codes (using event.code for reliable detection)
-const MODIFIER_CODES = new Set([
-  "MetaLeft", "MetaRight",
-  "ControlLeft", "ControlRight",
-  "AltLeft", "AltRight",
-  "ShiftLeft", "ShiftRight",
+// Map physical keys to Tauri modifiers. On Windows, CommandOrControl is Ctrl.
+const MODIFIER_CODES = new Map([
+  ["MetaLeft", "Super"], ["MetaRight", "Super"],
+  ["ControlLeft", "CommandOrControl"], ["ControlRight", "CommandOrControl"],
+  ["AltLeft", "Alt"], ["AltRight", "Alt"],
+  ["ShiftLeft", "Shift"], ["ShiftRight", "Shift"],
 ])
-
-// Normalize modifier code to base name
-function normalizeModifierCode(code: string): string {
-  if (code.startsWith("Meta")) return "Meta"
-  if (code.startsWith("Control")) return "Control"
-  if (code.startsWith("Alt")) return "Alt"
-  if (code.startsWith("Shift")) return "Shift"
-  return code
-}
 
 // Convert event.code to a display-friendly key name
 function codeToDisplayKey(code: string): string {
@@ -96,29 +88,13 @@ function codeToTauriKey(code: string): string {
 
 // Build shortcut array from currently pressed keys (modifiers + main key)
 function buildShortcutFromCodes(codes: Set<string>): { display: string; tauri: string | null } {
-  const modifiers: string[] = []
-  const displayMods: string[] = []
+  const modifiers = new Set<string>()
   let mainCode: string | null = null
 
   for (const code of codes) {
-    if (MODIFIER_CODES.has(code)) {
-      const normalized = normalizeModifierCode(code)
-      if (normalized === "Meta" || normalized === "Control") {
-        if (!modifiers.includes("CommandOrControl")) {
-          modifiers.push("CommandOrControl")
-          displayMods.push("Ctrl")
-        }
-      } else if (normalized === "Alt") {
-        if (!modifiers.includes("Alt")) {
-          modifiers.push("Alt")
-          displayMods.push("Alt")
-        }
-      } else if (normalized === "Shift") {
-        if (!modifiers.includes("Shift")) {
-          modifiers.push("Shift")
-          displayMods.push("Shift")
-        }
-      }
+    const modifier = MODIFIER_CODES.get(code)
+    if (modifier) {
+      modifiers.add(modifier)
     } else {
       // Non-modifier key - use the last one pressed
       mainCode = code
@@ -126,7 +102,7 @@ function buildShortcutFromCodes(codes: Set<string>): { display: string; tauri: s
   }
 
   // Build display string
-  const displayParts = [...displayMods]
+  const displayParts = [...modifiers].map(formatShortcutForDisplay)
   if (mainCode) {
     displayParts.push(codeToDisplayKey(mainCode))
   }
@@ -134,7 +110,7 @@ function buildShortcutFromCodes(codes: Set<string>): { display: string; tauri: s
 
   // Build Tauri shortcut (only valid if we have at least one modifier AND a main key)
   let tauri: string | null = null
-  if (modifiers.length > 0 && mainCode) {
+  if (modifiers.size > 0 && mainCode) {
     tauri = [...modifiers, codeToTauriKey(mainCode)].join("+")
   }
 

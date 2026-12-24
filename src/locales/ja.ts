@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "クリックして設定",
   "settings.shortcut.record": "キーを押してショートカットを記録",
   "settings.shortcut.clear": "ショートカットをクリア",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "記録中に Esc キーを押すとクリアされます。",
   "settings.startOnLogin.title": "スタートアップ",
   "settings.startOnLogin.desc": "Windows へのサインイン時に OpenTokenUsage を開く",
