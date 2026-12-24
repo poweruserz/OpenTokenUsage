@@ -28,6 +28,21 @@ describe("ProviderStatusBadge", () => {
     expect(openUrl).toHaveBeenCalledWith("https://status.example.com")
   })
 
+  it("drops the previous provider's incident immediately even if the next lookup fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    vi.mocked(invoke)
+      .mockResolvedValueOnce({ indicator: "major", description: "Claude incident" })
+      .mockRejectedValueOnce(new Error("offline"))
+    const { rerender } = renderCard()
+    await screen.findByRole("button", { name: "Partial outage: Claude incident" })
+
+    rerender(<ProviderCard name="Codex" pluginId="codex" statusPageUrl="https://status.openai.com" displayMode="used" />)
+    expect(screen.queryByText("Partial outage")).not.toBeInTheDocument()
+    await waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining("codex"), expect.any(Error)))
+    expect(screen.queryByText("Partial outage")).not.toBeInTheDocument()
+    warn.mockRestore()
+  })
+
   it("stays hidden when everything is operational", async () => {
     vi.mocked(invoke).mockResolvedValue({ indicator: "none", description: "All Systems Operational" })
     renderCard()
