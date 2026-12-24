@@ -1,6 +1,8 @@
 import type { Messages } from "@/locales/en"
 
-export const ko: Messages = {
+export { default as pluginErrors } from "./plugin-errors/ko-KR"
+
+export const messages: Messages = {
   "banked.available": "{count}회 사용 가능",
   "banked.expiresIn": "리셋 {count}회가 {time} 후 만료됩니다",
   "banked.unknownExpiry": "리셋 {count}회: 만료일 알 수 없음",
@@ -635,6 +637,7 @@ export const ko: Messages = {
   "settings.language.title": "언어",
   "settings.language.desc": "앱에 표시되는 언어",
   "settings.language.system": "Windows 기본값",
+  "settings.language.loadFailed": "선택한 언어를 불러올 수 없습니다.",
   "settings.shortcut.title": "전역 바로 가기 키",
   "settings.shortcut.desc": "어디서나 패널 표시",
   "settings.shortcut.pressKeys": "키를 누르세요…",

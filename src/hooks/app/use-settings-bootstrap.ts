@@ -23,7 +23,6 @@ import {
   loadGlobalShortcut,
   loadMenubarIconStyle,
   loadTrayMetric,
-  loadLanguage,
   loadTrayHiddenPlugins,
   loadUsageAlerts,
   loadAlertSettings,
@@ -65,7 +64,6 @@ import {
   type TrayPercentColor,
   type TrayProvider,
 } from "@/lib/settings"
-import { useLocaleStore } from "@/lib/i18n"
 import type { CurrencySetting } from "@/lib/currency"
 
 type UseSettingsBootstrapArgs = {
@@ -148,8 +146,6 @@ export function useSettingsBootstrap({
     let isMounted = true
 
     const loadSettings = async () => {
-      // Language first and on its own: the UI remounts on a language switch, and a failure in the
-      // plugin chain below must not keep the stored language from applying.
       try {
         const hidden = await loadTrayHiddenPlugins()
         if (isMounted) setTrayHiddenPlugins(hidden)
@@ -215,12 +211,6 @@ export function useSettingsBootstrap({
         if (!(await loadClaudeDesktopLogin())) await invoke("set_claude_desktop_login", { enabled: false })
       } catch (error) {
         console.error("Failed to apply the Claude app sign-in setting:", error)
-      }
-      try {
-        const storedLanguage = await loadLanguage()
-        if (isMounted) useLocaleStore.getState().setPreference(storedLanguage)
-      } catch (error) {
-        console.error("Failed to load language:", error)
       }
 
       try {

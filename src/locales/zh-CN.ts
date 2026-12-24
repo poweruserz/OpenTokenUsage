@@ -1,6 +1,8 @@
 import type { Messages } from "@/locales/en"
 
-export const zhCN: Messages = {
+export { default as pluginErrors } from "./plugin-errors/zh-CN"
+
+export const messages: Messages = {
   "banked.available": "{count} 次可用",
   "banked.expiresIn": "{count} 次重置将在 {time} 后到期",
   "banked.unknownExpiry": "{count} 次重置：到期时间未知",
@@ -635,6 +637,7 @@ export const zhCN: Messages = {
   "settings.language.title": "语言",
   "settings.language.desc": "应用界面的显示语言",
   "settings.language.system": "Windows 默认",
+  "settings.language.loadFailed": "无法加载所选语言。",
   "settings.shortcut.title": "全局快捷键",
   "settings.shortcut.desc": "在任何位置显示面板",
   "settings.shortcut.pressKeys": "请按键…",

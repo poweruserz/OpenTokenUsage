@@ -1,6 +1,8 @@
 import type { Messages } from "@/locales/en"
 
-export const ja: Messages = {
+export { default as pluginErrors } from "./plugin-errors/ja-JP"
+
+export const messages: Messages = {
   "banked.available": "{count} 回利用可能",
   "banked.expiresIn": "{count} 回分のリセットはあと {time} で期限切れ",
   "banked.unknownExpiry": "{count} 回分のリセット：有効期限不明",
@@ -635,6 +637,7 @@ export const ja: Messages = {
   "settings.language.title": "言語",
   "settings.language.desc": "アプリの表示言語",
   "settings.language.system": "Windows の既定",
+  "settings.language.loadFailed": "選択した言語を読み込めませんでした。",
   "settings.shortcut.title": "グローバル ショートカット",
   "settings.shortcut.desc": "どこからでもパネルを表示",
   "settings.shortcut.pressKeys": "キーを押してください…",

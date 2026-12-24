@@ -1,6 +1,8 @@
 import type { Messages } from "@/locales/en"
 
-export const es419: Messages = {
+export { default as pluginErrors } from "./plugin-errors/es-419"
+
+export const messages: Messages = {
   "banked.available": "{count} disponibles",
   "banked.expiresIn": "{count} reinicios vencen en {time}",
   "banked.unknownExpiry": "{count} reinicios: vencimiento desconocido",
@@ -635,6 +637,7 @@ export const es419: Messages = {
   "settings.language.title": "Idioma",
   "settings.language.desc": "Idioma de los textos de la aplicación",
   "settings.language.system": "Predeterminado de Windows",
+  "settings.language.loadFailed": "No se pudo cargar el idioma seleccionado.",
   "settings.shortcut.title": "Método abreviado global",
   "settings.shortcut.desc": "Mostrar el panel desde cualquier lugar",
   "settings.shortcut.pressKeys": "Presiona las teclas…",
