@@ -31,15 +31,25 @@ describe("settings backup", () => {
     storeState.set("sentUsageAlerts", ["claude|Session|t80"])
     const saved = JSON.parse(await buildSettingsBackup())
     expect(saved.app).toBe("OpenTokenUsage")
+    expect(saved.version).toBe(1)
     expect(saved.settings).toEqual({ themeMode: "light", plugins: { order: ["claude"], disabled: [] } })
   })
 
   it("refuses anything that isn't a backup and changes nothing", async () => {
     storeState.set("themeMode", "light")
-    for (const bad of ["not json", "[]", JSON.stringify({ app: "Other", settings: {} }), JSON.stringify({ app: "OpenTokenUsage", settings: [] })]) {
+    for (const bad of ["not json", "[]", JSON.stringify({ app: "Other", version: 1, settings: {} }), JSON.stringify({ app: "OpenTokenUsage", version: 1, settings: [] })]) {
       expect(await restoreSettingsBackup(bad)).toEqual({ ok: false, reason: "notBackup" })
     }
     expect(storeState.get("themeMode")).toBe("light")
+  })
+
+  it.each([undefined, null, "1", 0, 2])("rejects backup version %j before changing any settings", async (version) => {
+    storeState.set("themeMode", "light")
+    storeState.set("projectBudgets", { claude: { "C:/repo": 50 } })
+    const before = new Map(storeState)
+    const text = JSON.stringify({ app: "OpenTokenUsage", version, settings: { themeMode: "dark" } })
+    expect(await restoreSettingsBackup(text)).toEqual({ ok: false, reason: "notBackup" })
+    expect(storeState).toEqual(before)
   })
 
   it("ends a pending first-run detection when it restores the card list", async () => {

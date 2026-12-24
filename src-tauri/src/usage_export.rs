@@ -3,7 +3,7 @@
 //! `OpenTokenUsage-usage.csv` (date, card, tokens) and `OpenTokenUsage-usage.json`, for spreadsheets
 //! and scripts. Written over the last export; only numbers, names and dates, never log contents.
 
-use crate::usage_archive::{year_usage, ARCHIVE_FILE, DAY_SECS};
+use crate::usage_archive::{local_offset_at, year_usage, ARCHIVE_FILE, DAY_SECS};
 use crate::usage_heatmap::Log;
 use crate::AppState;
 use serde_json::{json, Value};
@@ -135,7 +135,7 @@ pub async fn export_usage(
                         &card.id,
                         keep.then_some(archive.as_path()),
                         now,
-                        utc_offset_minutes * 60,
+                        local_offset_at(utc_offset_minutes * 60),
                     )
                     .days
                 });

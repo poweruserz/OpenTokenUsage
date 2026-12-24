@@ -47,6 +47,7 @@ export const BACKUP_KEYS = [
 ] as const
 
 const BACKUP_APP = "OpenTokenUsage"
+const BACKUP_VERSION = 1
 
 export async function buildSettingsBackup(): Promise<string> {
   const settings: Record<string, unknown> = {}
@@ -54,7 +55,7 @@ export async function buildSettingsBackup(): Promise<string> {
     const value = await backupStore.get(key)
     if (value !== undefined) settings[key] = value
   }
-  return JSON.stringify({ app: BACKUP_APP, version: 1, settings })
+  return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, settings })
 }
 
 export type RestoreResult = { ok: true } | { ok: false; reason: "notBackup" }
@@ -67,8 +68,9 @@ function backupSettings(text: string): Record<string, unknown> | null {
     return null
   }
   const raw = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {}
+  if (raw.app !== BACKUP_APP || raw.version !== BACKUP_VERSION) return null
   const settings = raw.settings
-  if (raw.app !== BACKUP_APP || !settings || typeof settings !== "object" || Array.isArray(settings)) return null
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) return null
   return settings as Record<string, unknown>
 }
 

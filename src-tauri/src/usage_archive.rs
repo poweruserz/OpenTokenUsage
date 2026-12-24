@@ -30,20 +30,39 @@ pub struct YearUsage {
     pub(crate) unreadable: usize,
 }
 
-/// Tokens per local day and per UTC day from the logs written since `since`. shortcut: local days use
-/// today's UTC offset, so around a DST change an hour shows on the neighbouring day (never kept so).
+/// Resolve the system zone at each logged minute. The panel's current offset is a fallback
+/// only if the system cannot supply the historical one.
+pub(crate) fn local_offset_at(fallback_secs: i64) -> impl Fn(i64) -> i64 {
+    move |at| {
+        let offset = time::OffsetDateTime::from_unix_timestamp(at)
+            .ok()
+            .and_then(|dt| time::UtcOffset::local_offset_at(dt).ok());
+        match offset {
+            Some(offset) => i64::from(offset.whole_seconds()),
+            None => {
+                static WARN: std::sync::Once = std::sync::Once::new();
+                WARN.call_once(|| {
+                    log::warn!("usage history: local offset unavailable, using current offset")
+                });
+                fallback_secs
+            }
+        }
+    }
+}
+
+/// Tokens per local day and per UTC day from the logs written since `since`.
 fn days_from_logs(
     log: Log,
     dirs: &[PathBuf],
     since: SystemTime,
-    offset_secs: i64,
+    offset_at: impl Fn(i64) -> i64,
 ) -> (BTreeMap<i64, u64>, BTreeMap<i64, u64>, usize) {
     let (mut local, mut utc) = (BTreeMap::new(), BTreeMap::new());
     let unreadable = scan_logs(log, dirs, since, |scan| {
         for (spot, parts) in &scan.spots {
             let at = spot.slot * SPOT_SECS;
             *local
-                .entry((at + offset_secs).div_euclid(DAY_SECS))
+                .entry((at + offset_at(at)).div_euclid(DAY_SECS))
                 .or_default() += parts.total();
             *utc.entry(at.div_euclid(DAY_SECS)).or_default() += parts.total();
         }
@@ -111,10 +130,12 @@ pub(crate) fn year_usage(
     card: &str,
     archive_path: Option<&Path>,
     now: SystemTime,
-    offset_secs: i64,
+    offset_at: impl Fn(i64) -> i64,
 ) -> YearUsage {
-    let since = now - Duration::from_secs((YEAR_DAYS * DAY_SECS) as u64);
-    let (mut days, utc, unreadable) = days_from_logs(log, dirs, since, offset_secs);
+    // A fall-back transition can make the visible year longer than 371 × 24 hours.
+    // Scan one extra day, then trim to local calendar days below.
+    let since = now - Duration::from_secs(((YEAR_DAYS + 1) * DAY_SECS) as u64);
+    let (mut days, utc, unreadable) = days_from_logs(log, dirs, since, &offset_at);
     if let Some(path) = archive_path {
         // Two cards' reads mustn't interleave their read-modify-write of the one file.
         static ARCHIVE_LOCK: Mutex<()> = Mutex::new(());
@@ -132,11 +153,10 @@ pub(crate) fn year_usage(
             Err(e) => log::warn!("usage archive {e}; not used or written"),
         }
     }
-    let today = (now
+    let now_secs = now
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64)
-        + offset_secs)
-        .div_euclid(DAY_SECS);
+        .map_or(0, |d| d.as_secs() as i64);
+    let today = (now_secs + offset_at(now_secs)).div_euclid(DAY_SECS);
     YearUsage {
         days: days
             .into_iter()
@@ -183,7 +203,7 @@ pub async fn usage_year(
             &plugin_id,
             keep.then_some(archive_path.as_path()),
             SystemTime::now(),
-            utc_offset_minutes * 60,
+            local_offset_at(utc_offset_minutes * 60),
         )
     })
     .await
@@ -316,9 +336,19 @@ mod tests {
         });
         std::fs::write(project.join("s.jsonl"), format!("{line}\n")).unwrap();
         let logs = [dir.join("logs")];
-        let read = |offset| year_usage(Log::Claude, &logs, "claude", Some(&path), now, offset);
+        let read = |offset| year_usage(Log::Claude, &logs, "claude", Some(&path), now, |_| offset);
         assert_eq!(read(0).days, vec![(day, 1_000)]);
         assert_eq!(read(3 * 3600).days, vec![(day + 1, 1_000)]);
+        // At 22:30 UTC the logged day was already over locally (UTC+2). Applying today's
+        // winter offset (UTC+1) to that same minute would leave it on the wrong date.
+        let seasonal = year_usage(Log::Claude, &logs, "claude", Some(&path), now, |at| {
+            if at < (day + 1) * DAY_SECS {
+                2 * 3600
+            } else {
+                3600
+            }
+        });
+        assert_eq!(seasonal.days, vec![(day + 1, 1_000)]);
         assert_eq!(
             read_archive(&path).unwrap()["claude"],
             BTreeMap::from([(day, 1_000)])
@@ -366,13 +396,13 @@ mod tests {
             "claude",
             Some(&path),
             now,
-            0,
+            |_| 0,
         );
         assert_eq!(year.days, vec![(19_990, 1234)]);
         // The other card's days stay in the file; nothing is kept with `keep` off.
         let archive = read_archive(&path).unwrap();
         assert_eq!(archive["codex"], BTreeMap::from([(19_999, 9)]));
-        let fresh = year_usage(Log::Claude, &[dir.join("none")], "claude", None, now, 0);
+        let fresh = year_usage(Log::Claude, &[dir.join("none")], "claude", None, now, |_| 0);
         assert!(fresh.days.is_empty());
 
         // A damaged file is left alone, never replaced by what the logs hold now.
@@ -384,7 +414,7 @@ mod tests {
             "claude",
             Some(&path),
             now,
-            0,
+            |_| 0,
         );
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
