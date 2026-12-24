@@ -8,7 +8,7 @@ import { OverviewPage } from "@/pages/overview"
 import { useAppPluginStore } from "@/stores/app-plugin-store"
 
 beforeEach(() => {
-  useDetectionStore.setState({ running: false, found: null, start: null })
+  useDetectionStore.setState({ running: false, found: null, failed: false, start: null })
   useAppPluginStore.getState().resetState()
 })
 
@@ -32,6 +32,10 @@ it("searches on a click and names what it turned on", async () => {
   useDetectionStore.setState({ found: [] })
   rerender(<FindTools />)
   expect(screen.getByRole("status")).toHaveTextContent("Nothing new found.")
+
+  useDetectionStore.setState({ found: null, failed: true })
+  rerender(<FindTools />)
+  expect(screen.getByRole("status")).toHaveTextContent("Failed to start probe")
 })
 
 it("says on the first start that it is searching, not that there are no providers", () => {

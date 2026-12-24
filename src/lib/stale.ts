@@ -1,3 +1,4 @@
+import { isWslId } from "@/lib/accounts"
 import { t } from "@/lib/i18n"
 import type { PluginOutput } from "@/lib/plugin-types"
 
@@ -23,11 +24,20 @@ export type StaleCheckState = {
 export function staleSince(state: StaleCheckState | undefined, resetsAt: string | null | undefined, nowMs: number): number | undefined {
   const at = state?.lastUpdatedAt ?? state?.data?.staleSince
   if (!state?.data || at == null) return undefined
-  const failing = Boolean(state.error || state.failing || state.data.staleSince) && nowMs - at > STALE_AFTER_MS
+  // A stopped WSL card keeps its last answer without an error. Elsewhere `data.staleSince` only means a
+  // plugin that reads its endpoint seldom (Claude, Muse) answered from its last good read.
+  const wslStopped = isWslId(state.data.providerId) && state.data.staleSince != null
+  const failing = Boolean(state.error || state.failing || wslStopped) && nowMs - at > STALE_AFTER_MS
   const resetAt = resetsAt ? Date.parse(resetsAt) : Number.NaN
   // Only a reset since the last check: a provider may itself report one that has passed.
   const reset = resetAt > at && nowMs - resetAt > RESET_GRACE_MS
   return failing || reset ? at : undefined
+}
+
+/** `staleSince` for a whole provider: whether any of its values is old. */
+export function anyStaleSince(state: StaleCheckState | undefined, nowMs: number): number | undefined {
+  const resets = state?.data?.lines.map((line) => (line.type === "progress" ? line.resetsAt : null)) ?? []
+  return [null, ...resets].map((resetsAt) => staleSince(state, resetsAt, nowMs)).find((at) => at !== undefined)
 }
 
 /** Changes when a value turns stale, or its written age does: the drawings outside the panel follow it. */

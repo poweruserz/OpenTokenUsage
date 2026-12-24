@@ -37,6 +37,7 @@ const setSettings = (value: PluginSettings | null) => useAppPluginStore.getState
 function setup(ids = IDS, startBatch = vi.fn().mockResolvedValue(undefined)) {
   setSettings({ order: ids, disabled: [...ids] })
   const setPluginSettings = vi.fn(setSettings)
+  const setErrorForPlugins = vi.fn()
   const hook = renderHook(
     ({ pluginStates }: { pluginStates: Record<string, PluginState> }) =>
       useProviderDetection({
@@ -44,11 +45,12 @@ function setup(ids = IDS, startBatch = vi.fn().mockResolvedValue(undefined)) {
         pluginStates,
         setPluginSettings,
         setLoadingForPlugins: vi.fn(),
+        setErrorForPlugins,
         startBatch,
       }),
     { initialProps: { pluginStates: {} as Record<string, PluginState> } }
   )
-  return { hook, setPluginSettings, startBatch, detect: () => act(() => hook.result.current.detectProviders(ids)) }
+  return { hook, setPluginSettings, setErrorForPlugins, startBatch, detect: () => act(() => hook.result.current.detectProviders(ids)) }
 }
 
 describe("useProviderDetection", () => {
@@ -58,6 +60,14 @@ describe("useProviderDetection", () => {
     savePluginSettingsMock.mockResolvedValue(undefined)
     saveDetectionPendingMock.mockReset()
     saveDetectionPendingMock.mockResolvedValue(undefined)
+  })
+
+  it("says so when the search can't start, and leaves no card loading", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const { setErrorForPlugins, detect } = setup(IDS, vi.fn().mockRejectedValue(new Error("no listeners")))
+    await detect()
+    expect(useDetectionStore.getState()).toMatchObject({ running: false, found: null, failed: true })
+    expect(setErrorForPlugins).toHaveBeenCalledWith(IDS, "Failed to start probe")
   })
 
   it("turns on what a probe found, and saves once every provider is decided", async () => {

@@ -293,6 +293,7 @@ function App() {
     pluginStates,
     setPluginSettings,
     setLoadingForPlugins,
+    setErrorForPlugins,
     startBatch,
   })
 

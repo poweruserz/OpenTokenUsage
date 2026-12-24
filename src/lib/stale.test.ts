@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { makeEdgeRailSvg } from "@/lib/edge-rail"
 import type { PluginMeta, PluginOutput } from "@/lib/plugin-types"
 import { DEFAULT_TASKBAR_STRIP_STYLE } from "@/lib/settings"
-import { STALE_AFTER_MS, STALE_OPACITY, staleKey, staleSince } from "@/lib/stale"
+import { STALE_AFTER_MS, STALE_OPACITY, anyStaleSince, staleKey, staleSince } from "@/lib/stale"
 import { buildTaskbarStripItems, makeTaskbarStripSvg } from "@/lib/taskbar-strip"
 import { widgetTooltip } from "@/lib/desktop-widgets"
 import { getTrayPrimaryBars } from "@/lib/tray-primary-progress"
@@ -46,7 +46,11 @@ describe("staleSince", () => {
     expect(staleSince(state({ error: "Offline", lastUpdatedAt: at }), null, now)).toBe(at)
     // Still while the next check loads, which clears the error.
     expect(staleSince({ ...state({ lastUpdatedAt: at }), failing: true }, null, now)).toBe(at)
-    expect(staleSince(state({ data: output(undefined, { staleSince: at }), lastUpdatedAt: at }), null, now)).toBe(at)
+    // A stopped WSL card keeps its last answer without an error.
+    const wsl = output(undefined, { providerId: "claude-wsl-1a2b3c4d", staleSince: at })
+    expect(staleSince(state({ data: wsl, lastUpdatedAt: at }), null, now)).toBe(at)
+    // Claude and Muse read their endpoint seldom: an answer kept from the last good read is no failure.
+    expect(staleSince(state({ data: output(undefined, { staleSince: at }), lastUpdatedAt: at }), null, now)).toBeUndefined()
   })
 
   it("counts a value whose limit has reset since the last check, not a past reset the provider reports", () => {
@@ -55,6 +59,15 @@ describe("staleSince", () => {
     expect(staleSince(state({ lastUpdatedAt: at }), iso(now - 60_000), now)).toBeUndefined()
     expect(staleSince(state({ lastUpdatedAt: at }), iso(now - 2 * HOUR), now)).toBeUndefined()
     expect(staleSince(state({ lastUpdatedAt: at }), "not a date", now)).toBeUndefined()
+  })
+})
+
+describe("anyStaleSince", () => {
+  it("finds a provider's old value whichever line it is", () => {
+    const at = now - HOUR
+    expect(anyStaleSince(state({ data: output(iso(now - HOUR / 2)), lastUpdatedAt: at }), now)).toBe(at)
+    expect(anyStaleSince(state({ data: output(iso(now + HOUR)), lastUpdatedAt: at }), now)).toBeUndefined()
+    expect(anyStaleSince(undefined, now)).toBeUndefined()
   })
 })
 

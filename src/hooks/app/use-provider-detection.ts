@@ -10,15 +10,18 @@ export const useDetectionStore = create<{
   running: boolean
   /** Turned on by the last search; null before one ends. */
   found: string[] | null
+  /** The last search could not start. */
+  failed: boolean
   /** Searches the providers that are off; null until the settings have loaded. */
   start: (() => void) | null
-}>(() => ({ running: false, found: null, start: null }))
+}>(() => ({ running: false, found: null, failed: false, start: null }))
 
 type UseProviderDetectionArgs = {
   pluginSettings: PluginSettings | null
   pluginStates: Record<string, PluginState>
   setPluginSettings: (value: PluginSettings | null) => void
   setLoadingForPlugins: (ids: string[]) => void
+  setErrorForPlugins: (ids: string[], error: string) => void
   startBatch: (pluginIds?: string[]) => Promise<string[] | undefined>
 }
 
@@ -44,6 +47,7 @@ export function useProviderDetection({
   pluginStates,
   setPluginSettings,
   setLoadingForPlugins,
+  setErrorForPlugins,
   startBatch,
 }: UseProviderDetectionArgs) {
   const pending = useRef(new Set<string>())
@@ -56,17 +60,18 @@ export function useProviderDetection({
       const ids = allIds.filter((id) => !MANUAL_ONLY.has(id) || !disabled.has(id))
       for (const id of ids) pending.current.add(id)
       turnedOn.current = []
-      useDetectionStore.setState({ running: ids.length > 0, found: ids.length > 0 ? null : [] })
+      useDetectionStore.setState({ running: ids.length > 0, found: ids.length > 0 ? null : [], failed: false })
       setLoadingForPlugins(ids)
       try {
         await startBatch(ids)
       } catch (error) {
         console.error("Failed to start provider detection:", error)
         pending.current.clear()
-        useDetectionStore.setState({ running: false })
+        setErrorForPlugins(ids, "Failed to start probe")
+        useDetectionStore.setState({ running: false, failed: true })
       }
     },
-    [setLoadingForPlugins, startBatch]
+    [setLoadingForPlugins, setErrorForPlugins, startBatch]
   )
 
   const ready = pluginSettings !== null
