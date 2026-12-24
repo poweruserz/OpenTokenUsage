@@ -50,7 +50,7 @@ export function loginFix(message: string, pluginId?: string): (() => void) | nul
     : run("run_in_terminal", { command: action.command })
 }
 
-function ErrorAction({ message, pluginId }: PluginErrorProps) {
+export function PluginErrorAction({ message, pluginId }: PluginErrorProps) {
   const apiKeysUrl = useAppPluginStore(
     (state) => state.pluginsMeta.find((meta) => meta.id === pluginId)?.links?.find((link) => link.label === API_KEYS_LINK)?.url
   )
@@ -101,7 +101,7 @@ export function PluginError({ message, pluginId }: PluginErrorProps) {
       <Icon className="h-4 w-4 shrink-0" />
       <AlertDescription className="select-text cursor-text">
         {formatMessage(translatePluginError(message))}
-        <ErrorAction message={message} pluginId={pluginId} />
+        <PluginErrorAction message={message} pluginId={pluginId} />
       </AlertDescription>
     </Alert>
   )

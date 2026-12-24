@@ -1,5 +1,6 @@
 import { tLabel } from "@/lib/i18n"
 import type { PluginMeta } from "@/lib/plugin-types"
+import { formatRelativeTime, STALE_OPACITY } from "@/lib/stale"
 import { makeTrayBarsSvg } from "@/lib/tray-bars-icon"
 import type { TrayPrimaryBar } from "@/lib/tray-primary-progress"
 import { formatTrayPercentText } from "@/lib/tray-tooltip"
@@ -23,8 +24,10 @@ export function makeProviderRingSvg(args: {
   logoColor?: string
   /** How far the logo's pixels reach from its center, in half box widths (see measureLogoExtent). */
   logoExtent?: number
+  /** An old value: the ring and logo are faded. */
+  stale?: boolean
 }): string {
-  const { iconUrl, fraction, sizePx, color, logoColor = color, logoExtent = 1 } = args
+  const { iconUrl, fraction, sizePx, color, logoColor = color, logoExtent = 1, stale = false } = args
   // Thin ring, big logo: at 16 px the logo is what you recognize.
   const stroke = sizePx * 0.08
   const center = sizePx / 2
@@ -43,11 +46,13 @@ export function makeProviderRingSvg(args: {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 ${sizePx} ${sizePx}">`,
     // Plugin logos are single-color shapes; use them as an alpha mask and paint the taskbar color.
     `<defs><mask id="logo" style="mask-type:alpha"><image href="${iconUrl}" x="${offset}" y="${offset}" width="${logo}" height="${logo}"/></mask></defs>`,
+    stale ? `<g opacity="${STALE_OPACITY}">` : "",
     `<circle ${ring} stroke-opacity="0.25"/>`,
     filled > 0
       ? `<circle ${ring} stroke-dasharray="${filled} ${circumference}" transform="rotate(-90 ${center} ${center})"/>`
       : "",
     `<rect x="${offset}" y="${offset}" width="${logo}" height="${logo}" fill="${logoColor}" mask="url(#logo)"/>`,
+    stale ? `</g>` : "",
     `</svg>`,
   ].join("")
 }
@@ -133,6 +138,7 @@ export function buildProviderTrayIconSpecs(args: {
             color,
             logoColor: (logoColors && readableBrandColor(meta.brandColor, onLightTaskbar)) || color,
             logoExtent: logoExtents?.get(meta.iconUrl),
+            stale: bar.staleAt !== undefined,
           })
         : makeTrayBarsSvg({
             bars: [bar],
@@ -141,7 +147,8 @@ export function buildProviderTrayIconSpecs(args: {
             percentText: percent === "--%" ? "--" : percent.replace(/%$/, ""),
             iconColor: color,
           })
-    const tooltip = bar.label ? `${meta.name}\n${tLabel(bar.label)}: ${percent}` : `${meta.name}\n${percent}`
+    const age = bar.staleAt === undefined ? "" : ` (${formatRelativeTime(Date.now() - bar.staleAt)})`
+    const tooltip = (bar.label ? `${meta.name}\n${tLabel(bar.label)}: ${percent}` : `${meta.name}\n${percent}`) + age
     return [{ providerId: bar.id, svg, tooltip }]
   })
 }

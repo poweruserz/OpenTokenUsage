@@ -2,6 +2,7 @@ import { calculatePaceStatus, type PaceStatus } from "@/lib/pace-status"
 import type { PluginMeta, PluginOutput } from "@/lib/plugin-types"
 import type { PluginSettings } from "@/lib/settings"
 import { DEFAULT_DISPLAY_MODE, type DisplayMode } from "@/lib/settings"
+import { staleSince } from "@/lib/stale"
 import { getDisplayedUsage } from "@/lib/usage-display"
 
 /** `trayPercentColor` value that colors the tray number by its line's pace. */
@@ -31,6 +32,8 @@ type PluginState = {
   data: PluginOutput | null
   loading: boolean
   error: string | null
+  failing?: boolean
+  lastUpdatedAt?: number | null
 }
 
 export type TrayPrimaryBar = {
@@ -42,6 +45,8 @@ export type TrayPrimaryBar = {
   weekly?: boolean
   /** The line's pace in its window, when it has a reset time and a window length. */
   pace?: PaceStatus
+  /** The value is old: when it was last checked (`staleSince`). */
+  staleAt?: number
 }
 
 type ProgressLine = Extract<
@@ -105,6 +110,7 @@ export function getTrayPrimaryBars(args: {
     let label: string | undefined
     let weekly: true | undefined
     let pace: PaceStatus | undefined
+    let staleAt: number | undefined
     if (data) {
       // Prefer an explicitly chosen metric, then the declared weekly line when
       // requested, otherwise fall back to the first primary candidate in data.
@@ -134,6 +140,7 @@ export function getTrayPrimaryBars(args: {
           (line): line is ProgressLine =>
             isProgressLine(line) && line.label === metricLabel
         )
+        staleAt = staleSince(state, metricLine?.resetsAt, nowMs)
         if (metricLine && metricLine.limit > 0) {
           fraction = getDisplayedUsage(metricLine.used, metricLine.limit, displayMode).fraction
           if (metricLine.resetsAt && metricLine.periodDurationMs) {
@@ -150,7 +157,7 @@ export function getTrayPrimaryBars(args: {
       }
     }
 
-    out.push({ id, fraction, label, weekly, ...(pace && { pace }) })
+    out.push({ id, fraction, label, weekly, ...(pace && { pace }), ...(staleAt !== undefined && { staleAt }) })
     if (out.length >= maxBars) break
   }
 

@@ -1,4 +1,4 @@
-import type { PluginMeta, PluginOutput } from "@/lib/plugin-types"
+import type { PluginMeta } from "@/lib/plugin-types"
 import {
   MAX_TASKBAR_STRIP_PROVIDERS,
   TASKBAR_STRIP_COLOR_SCALES,
@@ -10,6 +10,7 @@ import {
 import { PACE_COLORS, type TrayPrimaryBar } from "@/lib/tray-primary-progress"
 import { tLabel } from "@/lib/i18n"
 import { formatCompactDuration } from "@/lib/pace-tooltip"
+import { STALE_OPACITY, staleSince, type StaleCheckState } from "@/lib/stale"
 import { formatTrayPercentText } from "@/lib/tray-tooltip"
 import { escapeXmlText } from "@/lib/tray-bars-icon"
 import { readableBrandColor } from "@/lib/tray-provider-icons"
@@ -31,6 +32,8 @@ export type TaskbarStripLine = {
   value?: string
   /** The letter "Show labels" puts before the number: H, W or T. */
   tag?: string
+  /** The value is old: when it was last checked. Drawn faded. */
+  staleAt?: number
 }
 
 export type TaskbarStripItem = {
@@ -199,7 +202,7 @@ export function buildTaskbarStripItems(args: {
   primaryBars: TrayPrimaryBar[]
   weeklyBars: TrayPrimaryBar[]
   pluginsMeta: PluginMeta[]
-  pluginStates: Record<string, { data: PluginOutput | null } | undefined>
+  pluginStates: Record<string, StaleCheckState | undefined>
   onLightTaskbar: boolean
   logoColors: boolean
   displayMode: DisplayMode
@@ -260,6 +263,7 @@ export function buildTaskbarStripItems(args: {
         used: typeof bar.fraction === "number" ? (displayMode === "left" ? 1 - bar.fraction : bar.fraction) : undefined,
         fill: bar.fraction,
         label: bar.label,
+        ...(bar.staleAt !== undefined && { staleAt: bar.staleAt }),
       }, tag)
     }
     if (daily) {
@@ -281,6 +285,7 @@ export function buildTaskbarStripItems(args: {
           color: lineColor({ id: primary.id, fraction: share }, base, style, "left", onLightTaskbar),
         }
       }
+      if (weekly?.staleAt !== undefined) today.staleAt = weekly.staleAt
       return [...lines, tagged(today, "T")]
     }
     if (!hasWeekly || mode === "session") return [usageLine(primary)]
@@ -292,7 +297,8 @@ export function buildTaskbarStripItems(args: {
     const label = stripTextLabel(meta)
     if (!label) return null
     const line = pluginStates[meta.id]?.data?.lines.find((entry) => entry.type === "text" && entry.label === label)
-    return [{ text: (line?.type === "text" && stripText(moneyText(line.value))) || "--", color: base }]
+    const staleAt = staleSince(pluginStates[meta.id], null, nowMs)
+    return [{ text: (line?.type === "text" && stripText(moneyText(line.value))) || "--", color: base, ...(staleAt !== undefined && { staleAt }) }]
   }
   return order.flatMap((id) => {
     const meta = metaById.get(id)
@@ -367,16 +373,17 @@ export function makeTaskbarStripSvg(args: {
     const firstCenter = top + rowHeight / 2 - ((item.lines.length - 1) * lineHeight) / 2 - (bar + barGap) / 2
     item.lines.forEach((line, i) => {
       const center = firstCenter + i * lineHeight
+      const fade = line.staleAt === undefined ? 1 : STALE_OPACITY
       parts.push(
-        `<text x="${textX}" y="${center}" dominant-baseline="central" fill="${line.color}" font-family='${fontCss}' font-size="${fontSize}" font-weight="${weight}" style="font-variant-numeric:tabular-nums">${escapeXmlText(line.text)}</text>`
+        `<text x="${textX}" y="${center}" dominant-baseline="central" fill="${line.color}"${fade < 1 ? ` fill-opacity="${fade}"` : ""} font-family='${fontCss}' font-size="${fontSize}" font-weight="${weight}" style="font-variant-numeric:tabular-nums">${escapeXmlText(line.text)}</text>`
       )
       if (showBar && typeof line.fill === "number" && textWidth > 0) {
         const barY = Math.round(center + fontSize * 0.55 + barGap)
         const filled = Math.round(textWidth * Math.min(1, Math.max(0, line.fill)))
         const rect = (w: number, opacity: string) =>
           `<rect x="${textX}" y="${barY}" width="${w}" height="${bar}" rx="${bar / 2}" fill="${line.color}"${opacity}/>`
-        parts.push(rect(textWidth, ` fill-opacity="0.25"`))
-        if (filled > 0) parts.push(rect(filled, ""))
+        parts.push(rect(textWidth, ` fill-opacity="${0.25 * fade}"`))
+        if (filled > 0) parts.push(rect(filled, fade < 1 ? ` fill-opacity="${fade}"` : ""))
       }
     })
     const right = textX + textWidth + px(1)

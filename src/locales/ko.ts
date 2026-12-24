@@ -692,6 +692,10 @@ export const ko: Messages = {
   "settings.plugins.notInTray": "알림 영역 아이콘에서 숨겨짐. 클릭하면 표시합니다.",
 
   "overview.noProviders": "사용 중인 공급자 없음",
+  "tools.find": "내 도구 찾기",
+  "tools.searching": "AI 도구를 찾는 중…",
+  "tools.found": "켜짐: {names}",
+  "tools.noneFound": "새로 찾은 도구가 없습니다. 먼저 도구의 앱이나 CLI에서 로그인한 후 다시 검색하세요.",
   "status.minor": "서비스 성능 저하",
   "status.major": "부분 중단",
   "status.critical": "주요 중단",

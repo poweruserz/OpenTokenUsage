@@ -1,5 +1,6 @@
 import { Image } from "@tauri-apps/api/image"
 import type { MenubarIconStyle } from "@/lib/settings"
+import { STALE_OPACITY } from "@/lib/stale"
 import type { TrayPrimaryBar } from "@/lib/tray-primary-progress"
 
 const DEFAULT_TRAY_ICON_COLOR = "white"
@@ -232,6 +233,7 @@ export function makeTrayBarsSvg(args: {
       const bar = barsForStyle[i]
       const y = yOffset + i * (trackH + layout.gap) + 1
       const x = layout.barsX
+      if (bar?.staleAt !== undefined) parts.push(`<g opacity="${STALE_OPACITY}">`)
 
       parts.push(
         `<rect x="${x}" y="${y}" width="${trackW}" height="${trackH}" rx="${rx}" fill="${iconColor}" opacity="${trackOpacity}" />`
@@ -272,13 +274,15 @@ export function makeTrayBarsSvg(args: {
           parts.push(`<path d="${remainderPath}" fill="${iconColor}" opacity="${remainderOpacity}" />`)
         }
       }
+      if (bar?.staleAt !== undefined) parts.push(`</g>`)
     }
   }
 
   if (text) {
     const textAnchor = style === "percent" ? ' text-anchor="middle"' : ""
+    const faded = barsForStyle[0]?.staleAt !== undefined ? ` fill-opacity="${STALE_OPACITY}"` : ""
     parts.push(
-      `<text x="${layout.textX}" y="${layout.textY}" fill="${iconColor}" font-family="-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif" font-size="${layout.fontSize}" font-weight="700" dominant-baseline="middle"${textAnchor}>${escapeXmlText(text)}</text>`
+      `<text x="${layout.textX}" y="${layout.textY}" fill="${iconColor}" font-family="-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif" font-size="${layout.fontSize}" font-weight="700" dominant-baseline="middle"${textAnchor}${faded}>${escapeXmlText(text)}</text>`
     )
   }
 

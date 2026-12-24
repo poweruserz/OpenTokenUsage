@@ -3,6 +3,7 @@ import { calculatePaceStatus } from "@/lib/pace-status"
 import { formatCompactDuration, formatRunsOutText } from "@/lib/pace-tooltip"
 import type { PluginMeta, PluginOutput } from "@/lib/plugin-types"
 import type { DesktopWidgetLogo } from "@/lib/settings"
+import { formatRelativeTime } from "@/lib/stale"
 import { stripTextLabel, type TaskbarStripItem, type TaskbarStripLine } from "@/lib/taskbar-strip"
 
 /**
@@ -88,6 +89,8 @@ export function widgetTooltip(
         // A followed card's line already reads "Weekly 41% · 3d 4h": the hover text takes the number alone.
         const value = line.value ?? line.text
         const parts = [label ? `${tLabel(label)}: ${value}` : value]
+        // An old value says so instead of a reset or run-out time worked out from it.
+        if (line.staleAt !== undefined) return [...parts, t("card.updated", { time: formatRelativeTime(nowMs - line.staleAt) })].join(" · ")
         const progress = data?.lines.find((entry) => entry.type === "progress" && entry.label === label)
         const resetsAtMs = progress?.type === "progress" && progress.resetsAt ? Date.parse(progress.resetsAt) : NaN
         if (progress?.type !== "progress" || !Number.isFinite(resetsAtMs)) return parts.join(" · ")

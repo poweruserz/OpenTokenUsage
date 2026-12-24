@@ -20,6 +20,7 @@ import { isAppTrayIconHidden } from "@/hooks/app/use-provider-tray-icons"
 import { formatTokenRate, useTokenRateStore } from "@/hooks/app/use-agent-activity"
 import { getLocale } from "@/lib/i18n"
 import { useAppPreferencesStore } from "@/stores/app-preferences-store"
+import { anyStaleSince, formatRelativeTime } from "@/lib/stale"
 
 type TrayUpdateReason = "probe" | "settings" | "init"
 
@@ -348,7 +349,19 @@ export function useTrayIcon({
       if (style === "icon") {
         // The app logo is full color, so one icon works on light and dark taskbars. The strip sets
         // this style, so its live rates go in the hover text here too (not while the screen is shared).
-        restoreGaugeIcon(["OpenTokenUsage", ...(sharingRef.current ? [] : rateLines)].join("\n"))
+        // The age of old values too: the strip fades them but has no hover text. By provider, not by
+        // value: the strip can show other lines than the tray's metric.
+        const nowMs = Date.now()
+        const ageLines = enabledPluginIds.flatMap((id) => {
+          const at = anyStaleSince(pluginStatesRef.current[id], nowMs)
+          const name = pluginsMetaRef.current.find((meta) => meta.id === id)?.name
+          return at !== undefined && name ? [`${name}: ${formatRelativeTime(nowMs - at)}`] : []
+        })
+        restoreGaugeIcon(
+          sharingRef.current
+            ? "OpenTokenUsage"
+            : ["OpenTokenUsage", ...ageLines, ...rateLines].join("\n")
+        )
         return
       }
 

@@ -61,7 +61,6 @@ export function ProxySection() {
       >
         <label className="flex items-center gap-2 text-[13px] select-none text-foreground">
           <Checkbox
-            key={String(setting.enabled)}
             checked={setting.enabled}
             onCheckedChange={(checked) => {
               const next = { ...setting, enabled: checked === true }

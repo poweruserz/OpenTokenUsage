@@ -692,6 +692,10 @@ export const ptBR: Messages = {
   "settings.plugins.notInTray": "Oculto do ícone da área de notificação. Clique para exibi-lo.",
 
   "overview.noProviders": "Nenhum provedor ativado",
+  "tools.find": "Encontrar minhas ferramentas",
+  "tools.searching": "Procurando suas ferramentas de IA…",
+  "tools.found": "Ativado: {names}",
+  "tools.noneFound": "Nada de novo encontrado. Primeiro entre no app ou na CLI da ferramenta e depois procure de novo.",
   "status.minor": "Serviço degradado",
   "status.major": "Interrupção parcial",
   "status.critical": "Interrupção grave",

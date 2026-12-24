@@ -1,3 +1,4 @@
+import { STALE_OPACITY } from "@/lib/stale"
 import type { MeasureText, TaskbarStripItem, TaskbarStripLine } from "@/lib/taskbar-strip"
 import { escapeXmlText } from "@/lib/tray-bars-icon"
 
@@ -123,7 +124,7 @@ export function makeEdgeRailSvg(args: EdgeRailArgs): { svg: string; width: numbe
       if (fill > 0) {
         const length = 2 * Math.PI * r
         parts.push(
-          `<circle cx="${center}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${length * fill} ${length}" transform="rotate(-90 ${center} ${cy})"/>`
+          `<circle cx="${center}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}"${first?.staleAt === undefined ? "" : ` stroke-opacity="${STALE_OPACITY}"`} stroke-linecap="round" stroke-dasharray="${length * fill} ${length}" transform="rotate(-90 ${center} ${cy})"/>`
         )
       }
       const logo = px(LOGO)
@@ -141,8 +142,8 @@ export function makeEdgeRailSvg(args: EdgeRailArgs): { svg: string; width: numbe
       }
       y = ring + px(3)
       const label = ({ tag, value, text }: TaskbarStripLine) => (tag ? `${tag} ` : "") + (value ?? text)
-      if (first) line(label(first), 13, 700, first.color, 16)
-      for (const next of rest) line(label(next), 10, 600, next.color, 13, ` fill-opacity="0.8"`)
+      if (first) line(label(first), 13, 700, first.color, 16, first.staleAt === undefined ? "" : ` fill-opacity="${STALE_OPACITY}"`)
+      for (const next of rest) line(label(next), 10, 600, next.color, 13, ` fill-opacity="${next.staleAt === undefined ? 0.8 : STALE_OPACITY}"`)
     })
   )
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { PluginOutput } from "@/lib/plugin-types"
 import type { PluginState } from "@/hooks/app/types"
+import { KEPT_ANSWER_MAX_MS } from "@/lib/stale"
 
 type UseProbeStateArgs = {
   onProbeResult?: () => void
@@ -47,6 +48,7 @@ export function useProbeState({ onProbeResult }: UseProbeStateArgs) {
           data: existing?.data ?? null,
           loading: true,
           error: null,
+          ...((existing?.error || existing?.failing) && { failing: true }),
           lastManualRefreshAt: existing?.lastManualRefreshAt ?? null,
           lastUpdatedAt: existing?.lastUpdatedAt ?? null,
         }
@@ -89,6 +91,7 @@ export function useProbeState({ onProbeResult }: UseProbeStateArgs) {
             data: errorMessage ? (existing?.data ?? null) : output,
             loading: false,
             error: errorMessage,
+            failing: !errorMessage && output.staleSince != null && now - output.staleSince > KEPT_ANSWER_MAX_MS,
             lastManualRefreshAt: !errorMessage && isManual
               ? now
               : existing?.lastManualRefreshAt ?? null,

@@ -1,4 +1,5 @@
 import type { PluginMeta } from "@/lib/plugin-types"
+import { formatRelativeTime } from "@/lib/stale"
 import type { TrayPrimaryBar } from "@/lib/tray-primary-progress"
 
 /**
@@ -34,7 +35,8 @@ export function formatTrayTooltip(
   for (const bar of bars) {
     const meta = metaById.get(bar.id)
     if (!meta) continue
-    const percent = formatTrayPercentText(bar.fraction)
+    const age = bar.staleAt === undefined ? "" : ` (${formatRelativeTime(Date.now() - bar.staleAt)})`
+    const percent = formatTrayPercentText(bar.fraction) + age
     if (showTags && bar.label) {
       lines.push(`${meta.name}: ${percent} · ${bar.label}`)
     } else {
