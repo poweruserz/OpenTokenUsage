@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.10.1
+
+Antigravity is now read only through Google's own command line tool, and old values no longer pass for current ones.
+
+**If you use Antigravity:** the card now needs the [Antigravity CLI](https://antigravity.google/docs/cli) (`agy`) 1.5.22 or later, signed in. Google's terms don't allow other apps to use Antigravity's sign-in, which the card did up to 0.10.0, and can suspend Antigravity access for it. The card says what to do when `agy` is missing, and no longer shows the plan (#129, thanks @wonderer80).
+
+### New Features
+- **Find my tools** (Settings → Providers, and the overview when no provider is on) looks for AI tools you installed later and turns them on
+
+### Bug Fixes
+- Taskbar strip, edge rail, desktop widgets and tray icon: a value is faded when its checks have failed for over 30 minutes, or its limit has reset since the last check. The tray icon's and widgets' hover text says how old it is
+- A signed-out card that still shows old values has its sign-in button, and says when it was last updated
+- The first start says it is looking for your AI tools, instead of that no provider is on
+- Settings: checkboxes keep the keyboard focus after a change
+- The panel's right-click menu no longer offers "Inspect", which did nothing
+
 ## v0.10.0
 
 The taskbar strip shows how much of the week you can still use today and when each limit resets, and Antigravity's weekly limit has its own row again.
