@@ -882,6 +882,7 @@ const AGY_CLI_PROBE_RESERVE: Duration = Duration::from_secs(2);
 enum AgyCliResult {
     Ok { stdout: String },
     NotFound,
+    Outdated,
     Failed {
         #[serde(rename = "authFailed")]
         auth_failed: bool,
@@ -932,6 +933,17 @@ fn classify_agy_output(exited_ok: bool, stdout: &str, stderr: &str) -> AgyCliRes
     }
 }
 
+/// Whether the version `agy --version` names has `agy usage` (new in 1.5.22); `None` when it names none.
+/// Only a version known to have it is asked: an older one could take the word as a prompt and spend quota.
+fn agy_has_usage(output: &str) -> Option<bool> {
+    output
+        .split(|c: char| !c.is_ascii_digit() && c != '.')
+        .find_map(|word| {
+            let parts: Vec<u32> = word.split('.').map_while(|part| part.parse().ok()).collect();
+            (parts.len() >= 3).then(|| parts[..3] >= [1, 5, 22][..])
+        })
+}
+
 /// The error can hold the path `agy` was run from, and with it the Windows user name.
 fn agy_failure_log(err: &std::io::Error) -> String {
     redact_log_message(&format!("[plugin:antigravity] agy usage failed: {err}"))
@@ -948,14 +960,27 @@ fn run_agy_usage_json(timeout: Duration) -> AgyCliResult {
         }
     }
 
+    let start = Instant::now();
     for program in candidates {
-        let mut command = silent_command(&program);
-        command
-            .args(["usage", "--json"])
-            .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::piped());
-        match captured_output_with_timeout(&mut command, timeout.saturating_sub(PIPE_GRACE)) {
-            Ok(output) => {
+        let run = |args: &[&str]| {
+            let mut command = silent_command(&program);
+            command
+                .args(args)
+                .stdin(std::process::Stdio::null())
+                .stderr(std::process::Stdio::piped());
+            let left = timeout.saturating_sub(start.elapsed());
+            captured_output_with_timeout(&mut command, left.saturating_sub(PIPE_GRACE))
+        };
+        let answer = run(&["--version"]).and_then(|version| {
+            match agy_has_usage(&String::from_utf8_lossy(&version.stdout)) {
+                Some(true) => run(&["usage", "--json"]).map(Some),
+                Some(false) => Ok(None),
+                None => Err(std::io::Error::other("agy --version named no version")),
+            }
+        });
+        match answer {
+            Ok(None) => return AgyCliResult::Outdated,
+            Ok(Some(output)) => {
                 if !output.status.success() {
                     log::info!(
                         "[plugin:antigravity] agy usage exited with status {:?}",
@@ -6364,6 +6389,19 @@ wait
             classify_agy_output(true, answer, "warning: unauthorized"),
             AgyCliResult::Ok { stdout } if stdout == answer
         ));
+    }
+
+    #[test]
+    fn agy_without_the_usage_command_is_recognised() {
+        for old in ["1.5.21\n", "1.1.11", "0.9.30", "v1.5.21", "1.5.21-rc.1", "agy version 1.5.21"] {
+            assert_eq!(agy_has_usage(old), Some(false), "{old}");
+        }
+        for new in ["1.5.22\r\n", "1.6.2", "1.10.0", "2.0.0", "agy version 1.6.4"] {
+            assert_eq!(agy_has_usage(new), Some(true), "{new}");
+        }
+        for unknown in ["", "agy dev build", "1.5"] {
+            assert_eq!(agy_has_usage(unknown), None, "{unknown}");
+        }
     }
 
     #[test]

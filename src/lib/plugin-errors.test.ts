@@ -35,7 +35,8 @@ const FIXTURES: [string, PluginErrorKey][] = [
   ["Amp not installed. Install Amp Code to get started.", "notInstalled"],
   ["Session expired. Re-authenticate in Amp Code.", "sessionExpiredReauthIn"],
   // antigravity
-  ["Start Antigravity or run `agy` and try again.", "startAppOrRun"],
+  ["Antigravity CLI not installed. Install Antigravity CLI to get started.", "notInstalled"],
+  ["Antigravity CLI 1.5.22+ not installed. Install Antigravity CLI 1.5.22+ to get started.", "notInstalled"],
   // claude
   ["Not logged in. Run `claude` to authenticate.", "notLoggedInRun"],
   ["Session expired. Run `claude` to log in again.", "sessionExpiredRun"],

@@ -79,6 +79,9 @@ export const makeCtx = () => {
       http: {
         request: vi.fn(),
       },
+      agyCli: {
+        usage: vi.fn(() => JSON.stringify({ status: "not_found" })),
+      },
       ls: {
         discover: vi.fn(() => null),
       },
