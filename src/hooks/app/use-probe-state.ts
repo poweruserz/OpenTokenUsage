@@ -47,6 +47,7 @@ export function useProbeState({ onProbeResult }: UseProbeStateArgs) {
           data: existing?.data ?? null,
           loading: true,
           error: null,
+          ...((existing?.error || existing?.failing) && { failing: true }),
           lastManualRefreshAt: existing?.lastManualRefreshAt ?? null,
           lastUpdatedAt: existing?.lastUpdatedAt ?? null,
         }

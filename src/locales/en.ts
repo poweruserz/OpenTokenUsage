@@ -692,6 +692,10 @@ export const en = {
   "settings.plugins.notInTray": "Hidden from the tray icon. Click to show it there.",
 
   "overview.noProviders": "No providers enabled",
+  "tools.find": "Find my tools",
+  "tools.searching": "Looking for your AI tools…",
+  "tools.found": "Turned on: {names}",
+  "tools.noneFound": "Nothing new found. Sign in to a tool in its own app or CLI first, then search again.",
   "status.minor": "Degraded service",
   "status.major": "Partial outage",
   "status.critical": "Major outage",

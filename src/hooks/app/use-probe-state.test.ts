@@ -30,4 +30,22 @@ describe("useProbeState", () => {
     })
     expect(result.current.pluginStates["claude-wsl-1a2b3c4d"]?.lastUpdatedAt).toBe(1_000)
   })
+
+  it("remembers through a retry that checks were failing, until one works", () => {
+    const { result } = renderHook(() => useProbeState({}))
+    const output = (text?: string) => ({
+      providerId: "codex",
+      displayName: "Codex",
+      iconUrl: "",
+      lines: text ? [{ type: "badge" as const, label: "Error", text }] : [],
+    })
+    act(() => result.current.handleProbeResult(output("Offline")))
+    // Twice: a check started again before it answered.
+    act(() => result.current.setLoadingForPlugins(["codex"]))
+    act(() => result.current.setLoadingForPlugins(["codex"]))
+    expect(result.current.pluginStates.codex).toMatchObject({ error: null, failing: true })
+    act(() => result.current.handleProbeResult(output()))
+    act(() => result.current.setLoadingForPlugins(["codex"]))
+    expect(result.current.pluginStates.codex?.failing).toBeUndefined()
+  })
 })

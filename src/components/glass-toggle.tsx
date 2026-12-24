@@ -10,7 +10,6 @@ export function GlassToggle() {
   return (
     <label className="mt-2 flex items-start gap-2 text-[13px] select-none text-foreground">
       <Checkbox
-        key={String(glass)}
         checked={glass}
         className="mt-0.5"
         onCheckedChange={(checked) => {

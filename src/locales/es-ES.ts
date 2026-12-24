@@ -692,6 +692,10 @@ export const esES: Messages = {
   "settings.plugins.notInTray": "Oculto en el icono del área de notificación. Haz clic para mostrarlo.",
 
   "overview.noProviders": "No hay proveedores activados",
+  "tools.find": "Buscar mis herramientas",
+  "tools.searching": "Buscando tus herramientas de IA…",
+  "tools.found": "Activado: {names}",
+  "tools.noneFound": "No se ha encontrado nada nuevo. Primero inicia sesión en la app o CLI de la herramienta y vuelve a buscar.",
   "status.minor": "Servicio degradado",
   "status.major": "Interrupción parcial",
   "status.critical": "Interrupción grave",

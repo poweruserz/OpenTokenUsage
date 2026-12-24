@@ -348,7 +348,13 @@ export function useTrayIcon({
       if (style === "icon") {
         // The app logo is full color, so one icon works on light and dark taskbars. The strip sets
         // this style, so its live rates go in the hover text here too (not while the screen is shared).
-        restoreGaugeIcon(["OpenTokenUsage", ...(sharingRef.current ? [] : rateLines)].join("\n"))
+        // Old values too: the strip fades them but has no hover text to give their age.
+        const oldBars = tooltipBars.filter((bar) => bar.staleAt !== undefined)
+        restoreGaugeIcon(
+          sharingRef.current
+            ? "OpenTokenUsage"
+            : [formatTrayTooltip(oldBars, pluginsMetaRef.current, preferWeekly), ...rateLines].join("\n")
+        )
         return
       }
 

@@ -189,16 +189,21 @@ export function SideNav({
           text: t("nav.disablePlugin"),
           action: () => onPluginContextAction(pluginId, "remove"),
         })
-        const bottomSeparator = await PredefinedMenuItem.new({ item: "Separator" })
-        const inspectItem = await MenuItem.new({
-          id: `ctx-inspect-${pluginId}`,
-          text: t("nav.inspect"),
-          action: () => {
-            invoke("open_devtools").catch(console.error)
-          },
-        })
+        // Release builds have no dev tools to open.
+        const devItems = import.meta.env.DEV
+          ? [
+              await PredefinedMenuItem.new({ item: "Separator" }),
+              await MenuItem.new({
+                id: `ctx-inspect-${pluginId}`,
+                text: t("nav.inspect"),
+                action: () => {
+                  invoke("open_devtools").catch(console.error)
+                },
+              }),
+            ]
+          : []
         const menu = await Menu.new({
-          items: [reloadItem, removeItem, bottomSeparator, inspectItem],
+          items: [reloadItem, removeItem, ...devItems],
         })
         try {
           await menu.popup()
@@ -207,8 +212,7 @@ export function SideNav({
             menu.close(),
             reloadItem.close(),
             removeItem.close(),
-            bottomSeparator.close(),
-            inspectItem.close(),
+            ...devItems.map((item) => item.close()),
           ])
         }
       })().catch(console.error)

@@ -15,7 +15,7 @@ vi.mock("@/lib/settings", () => ({
   saveProviderDetectionPending: saveDetectionPendingMock,
 }))
 
-import { useProviderDetection } from "@/hooks/app/use-provider-detection"
+import { useDetectionStore, useProviderDetection } from "@/hooks/app/use-provider-detection"
 
 const IDS = ["claude", "codex", "cursor", "zai"]
 
@@ -154,5 +154,35 @@ describe("useProviderDetection", () => {
     expect(setPluginSettings).not.toHaveBeenCalled()
     expect(savePluginSettingsMock).not.toHaveBeenCalled()
     expect(saveDetectionPendingMock).not.toHaveBeenCalled()
+  })
+
+  it("searches again on request, only among the providers that are off", async () => {
+    const { hook, startBatch } = setup(["claude", "codex"])
+    act(() => setSettings({ order: ["claude", "codex"], disabled: ["codex"] }))
+    act(() => useDetectionStore.getState().start?.())
+    expect(startBatch).toHaveBeenCalledTimes(1)
+    expect(startBatch).toHaveBeenCalledWith(["codex"])
+    expect(useDetectionStore.getState().running).toBe(true)
+
+    // A second click while it runs starts nothing.
+    act(() => useDetectionStore.getState().start?.())
+    expect(startBatch).toHaveBeenCalledTimes(1)
+
+    hook.rerender({ pluginStates: { codex: done({ data: usage("codex") }) } })
+    expect(settings()?.disabled).toEqual([])
+    expect(useDetectionStore.getState()).toMatchObject({ running: false, found: ["codex"] })
+  })
+
+  it("does not turn on a signed-out provider for its old data", async () => {
+    const { hook, detect } = setup(["claude", "copilot"])
+    await detect()
+    hook.rerender({
+      pluginStates: {
+        claude: done({ data: usage("claude"), error: notSetUp }),
+        copilot: done({ data: usage("copilot", "Pro"), error: notSetUp }),
+      },
+    })
+    expect(settings()?.disabled).toEqual(["claude", "copilot"])
+    expect(useDetectionStore.getState().found).toEqual([])
   })
 })

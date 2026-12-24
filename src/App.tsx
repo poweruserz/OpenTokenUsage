@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app/app-shell"
 import { useAppPluginViews } from "@/hooks/app/use-app-plugin-views"
 import { useProbe } from "@/hooks/app/use-probe"
 import { useSettingsBootstrap } from "@/hooks/app/use-settings-bootstrap"
+import { useStaleKey } from "@/hooks/app/use-stale-key"
 import { useProviderDetection } from "@/hooks/app/use-provider-detection"
 import { useSettingsDisplayActions } from "@/hooks/app/use-settings-display-actions"
 import { useSettingsPluginActions } from "@/hooks/app/use-settings-plugin-actions"
@@ -274,6 +275,12 @@ function App() {
       scheduleTrayIconUpdate("probe", TRAY_PROBE_DEBOUNCE_MS)
     }
   }, [scheduleTrayIconUpdate])
+
+  // An old value is faded and shows its age.
+  const stale = useStaleKey(pluginStates)
+  useEffect(() => {
+    scheduleTrayIconUpdate("settings", TRAY_PROBE_DEBOUNCE_MS)
+  }, [stale, scheduleTrayIconUpdate])
 
   // The tray's hover text carries the live rate: draw it again when a rate changes or the rates go
   // (the store empties when they're turned off).

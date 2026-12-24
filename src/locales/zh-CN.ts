@@ -692,6 +692,10 @@ export const zhCN: Messages = {
   "settings.plugins.notInTray": "不在通知区域图标中显示。点击可显示。",
 
   "overview.noProviders": "未启用任何提供商",
+  "tools.find": "查找我的工具",
+  "tools.searching": "正在查找您的 AI 工具…",
+  "tools.found": "已启用：{names}",
+  "tools.noneFound": "未找到新工具。请先在该工具的应用或 CLI 中登录，然后重新查找。",
   "status.minor": "服务降级",
   "status.major": "部分中断",
   "status.critical": "严重中断",

@@ -1,3 +1,4 @@
+import { formatRelativeTime } from "@/lib/stale"
 import { resetCount, ResetCreditRows, ResetCredits } from "@/components/reset-credits"
 import { ClaudeSessions, hasLiveSessions } from "@/components/claude-sessions"
 import { DetailSection } from "@/components/detail-section"
@@ -14,7 +15,7 @@ import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { SkeletonLines } from "@/components/skeleton-lines"
 import { UsageSparkline } from "@/components/usage-sparkline"
-import { PluginError } from "@/components/plugin-error"
+import { PluginError, PluginErrorAction } from "@/components/plugin-error"
 import { ProviderStatusBadge } from "@/components/provider-status-badge"
 import { ShareCardButton } from "@/components/share-card-button"
 import { useNowTicker } from "@/hooks/use-now-ticker"
@@ -106,16 +107,6 @@ function PaceIndicator({
 
 const NO_LEVELS: number[] = []
 
-function formatRelativeTime(diffMs: number): string {
-  const seconds = Math.floor(Math.max(0, diffMs) / 1000)
-  if (seconds < 60) return t("card.justNow")
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return t("card.minutesAgo", { n: minutes })
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return t("card.hoursAgo", { n: hours })
-  return t("card.daysAgo", { n: Math.floor(hours / 24) })
-}
-
 export function ProviderCard({
   name,
   pluginId,
@@ -173,12 +164,14 @@ export function ProviderCard({
   const hasStaleData = lastUpdatedAt != null || filteredLines.length > 0
   const isRefreshingWithData = loading && hasStaleData
 
+  // The error beside old data says how old it is.
+  const showsAge = Boolean(error) && lastUpdatedAt != null
   const tickerIntervalMs = cooldownRemainingMs > 0 ? 1000 : 30_000
 
   const now = useNowTicker({
-    enabled: cooldownRemainingMs > 0 || hasResetCountdown,
+    enabled: cooldownRemainingMs > 0 || hasResetCountdown || showsAge,
     intervalMs: tickerIntervalMs,
-    stopAfterMs: cooldownRemainingMs > 0 && !hasResetCountdown ? cooldownRemainingMs : null,
+    stopAfterMs: cooldownRemainingMs > 0 && !hasResetCountdown && !showsAge ? cooldownRemainingMs : null,
   })
 
   const inCooldown = lastManualRefreshAt
@@ -360,12 +353,13 @@ export function ProviderCard({
         {error && !hasStaleData && <PluginError message={error} pluginId={pluginId} />}
 
         {error && hasStaleData && (
+          <div className="mb-2">
           <Tooltip>
             <TooltipTrigger
               render={(props) => (
                 <div
                   {...props}
-                  className={`flex items-center gap-1.5 mb-2 text-xs ${isRateLimitWait(error) || isActionNeededError(error) ? "text-muted-foreground" : "text-destructive"}`}
+                  className={`flex items-center gap-1.5 text-xs ${isRateLimitWait(error) || isActionNeededError(error) ? "text-muted-foreground" : "text-destructive"}`}
                 >
                   {isRateLimitWait(error)
                     ? <Clock className="h-3 w-3 flex-shrink-0" />
@@ -373,6 +367,11 @@ export function ProviderCard({
                       ? <Info className="h-3 w-3 flex-shrink-0" />
                       : <AlertCircle className="h-3 w-3 flex-shrink-0" />}
                   <span className="truncate">{translatePluginError(error)}</span>
+                  {lastUpdatedAt != null && (
+                    <span className="ml-auto shrink-0 text-muted-foreground">
+                      {t("card.updated", { time: formatRelativeTime(Date.now() - lastUpdatedAt) })}
+                    </span>
+                  )}
                 </div>
               )}
             />
@@ -380,6 +379,8 @@ export function ProviderCard({
               {translatePluginError(error)}
             </TooltipContent>
           </Tooltip>
+          <PluginErrorAction message={error} pluginId={pluginId} />
+          </div>
         )}
 
         {loading && !hasStaleData && !error && (

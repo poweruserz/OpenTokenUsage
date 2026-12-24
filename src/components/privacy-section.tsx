@@ -12,7 +12,6 @@ export function PrivacySection() {
     <SettingsSection title={t("settings.privacy.title")}>
       <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
         <Checkbox
-          key={String(enabled)}
           checked={enabled}
           className="mt-0.5"
           onCheckedChange={(checked) => {

@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import type { PluginState } from "@/hooks/app/types"
 import { useTaskbarIsLight } from "@/hooks/app/use-provider-tray-icons"
+import { useStaleKey } from "@/hooks/app/use-stale-key"
 import { useNowTicker } from "@/hooks/use-now-ticker"
 import { formatTokenRate } from "@/hooks/app/use-agent-activity"
 import { convertUsdText } from "@/lib/currency"
@@ -77,6 +78,7 @@ export function useTaskbarStrip(args: {
     intervalMs: 60_000,
     pauseWhenHidden: false,
   })
+  const stale = useStaleKey(pluginStates, enabled)
   // Start with this window's scale; the host asks for the taskbars' own ones.
   const [dpis, setDpis] = useState<number[]>(() => [Math.round((window.devicePixelRatio || 1) * 96)])
 
@@ -122,7 +124,8 @@ export function useTaskbarStrip(args: {
             moneyText: (text) => convertUsdText(text, currency, locale),
             activity,
             focusId: settings.focusId,
-            nowMs: now,
+            // `now` stands still while nothing on the strip moves with the clock; a value's age still counts.
+            nowMs: Math.max(now, Date.now()),
             rates: Object.fromEntries(Object.entries(rates).map(([id, rate]) => [id, formatTokenRate(rate, locale)])),
           })
         : []
@@ -157,5 +160,5 @@ export function useTaskbarStrip(args: {
         .catch((error) => console.error("Failed to update the taskbar strip:", error))
     }, UPDATE_DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
-  }, [enabled, pluginsMeta, pluginSettings, pluginStates, displayMode, logoColors, style, taskbarIsLight, dpis, currency, locale, workdays, activity, focus, now, rates, hidden])
+  }, [enabled, pluginsMeta, pluginSettings, pluginStates, displayMode, logoColors, style, taskbarIsLight, dpis, currency, locale, workdays, activity, focus, now, stale, rates, hidden])
 }

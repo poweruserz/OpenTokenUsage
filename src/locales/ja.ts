@@ -692,6 +692,10 @@ export const ja: Messages = {
   "settings.plugins.notInTray": "通知領域のアイコンに非表示。クリックで表示します。",
 
   "overview.noProviders": "有効なプロバイダーがありません",
+  "tools.find": "ツールを検索",
+  "tools.searching": "AI ツールを検索しています…",
+  "tools.found": "有効にしました: {names}",
+  "tools.noneFound": "新しいツールは見つかりませんでした。先にツールのアプリまたは CLI でサインインしてから、もう一度検索してください。",
   "status.minor": "サービスの低下",
   "status.major": "部分的な障害",
   "status.critical": "重大な障害",

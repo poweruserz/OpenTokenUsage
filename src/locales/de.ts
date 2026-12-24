@@ -692,6 +692,10 @@ export const de: Messages = {
   "settings.plugins.notInTray": "Im Infobereich-Symbol ausgeblendet. Klicken, um ihn dort anzuzeigen.",
 
   "overview.noProviders": "Keine Anbieter aktiviert",
+  "tools.find": "Meine Tools suchen",
+  "tools.searching": "Deine KI-Tools werden gesucht…",
+  "tools.found": "Aktiviert: {names}",
+  "tools.noneFound": "Nichts Neues gefunden. Melde dich zuerst in der App oder CLI des Tools an und suche dann erneut.",
   "status.minor": "Eingeschränkter Dienst",
   "status.major": "Teilausfall",
   "status.critical": "Schwerer Ausfall",
