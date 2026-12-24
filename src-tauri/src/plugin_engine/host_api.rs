@@ -809,6 +809,9 @@ pub(crate) fn inject_host_api_with_deadline<'js>(
     if account.is_none() && plugin_id == "claude" {
         inject_claude_desktop(ctx, &host)?;
     }
+    if account.is_none() && plugin_id == "antigravity" {
+        inject_agy_cli(ctx, &host, deadline)?;
+    }
     inject_ls(ctx, &host, plugin_id)?;
     // An account copy reads the same kind of local logs as its base plugin (from its own home). A
     // WSL copy reads none: its logs live in WSL, far too slow to scan over \\wsl.localhost.
@@ -866,6 +869,138 @@ fn inject_claude_desktop<'js>(ctx: &Ctx<'js>, host: &Object<'js>) -> rquickjs::R
         })?,
     )?;
     host.set("claudeDesktop", desktop)?;
+    Ok(())
+}
+
+/// A first cold `agy usage --json` took 20.8 s on a busy PC, later ones 4 to 6 s.
+const AGY_CLI_TIMEOUT: Duration = Duration::from_secs(25);
+/// Kept free after it: the plugin then only parses the answer or throws its own error.
+const AGY_CLI_PROBE_RESERVE: Duration = Duration::from_secs(2);
+
+#[derive(serde::Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum AgyCliResult {
+    Ok { stdout: String },
+    NotFound,
+    Failed {
+        #[serde(rename = "authFailed")]
+        auth_failed: bool,
+    },
+}
+
+/// The only place that decides whether `agy` failed for lack of a sign-in; the plugin gets the answer
+/// as `authFailed`.
+fn looks_like_agy_auth_error(text: &str) -> bool {
+    // An HTTP 407 or 511 comes from the network, not from the login.
+    let lower = text
+        .to_ascii_lowercase()
+        .replace("proxy authentication required", "")
+        .replace("network authentication required", "");
+    [
+        // Headless mode's documented error (antigravity.google/docs/cli/headless).
+        "authentication required",
+        // What `agy usage` prints instead (1.6.1): "Error: Please sign in to view account usage. ..."
+        "sign in to view account usage",
+        "unauthenticated",
+        "unauthorized",
+        "invalid_grant",
+        "token expired",
+        "session expired",
+        "status 401",
+        "status 403",
+        "\"code\":401",
+        "\"code\": 401",
+        "\"code\":403",
+        "\"code\": 403",
+    ]
+    .iter()
+    .any(|sign| lower.contains(sign))
+}
+
+/// `agy` writes its answer to stdout and its errors to stderr, with exit code 1 when signed out.
+fn classify_agy_output(exited_ok: bool, stdout: &str, stderr: &str) -> AgyCliResult {
+    let answered = exited_ok
+        && serde_json::from_str::<serde_json::Value>(stdout)
+            .is_ok_and(|answer| answer["status"] == "SUCCESS");
+    if answered {
+        return AgyCliResult::Ok {
+            stdout: stdout.trim().to_string(),
+        };
+    }
+    AgyCliResult::Failed {
+        auth_failed: looks_like_agy_auth_error(stdout) || looks_like_agy_auth_error(stderr),
+    }
+}
+
+/// The error can hold the path `agy` was run from, and with it the Windows user name.
+fn agy_failure_log(err: &std::io::Error) -> String {
+    redact_log_message(&format!("[plugin:antigravity] agy usage failed: {err}"))
+}
+
+/// `timeout` covers all of it, the wait for the last output included.
+fn run_agy_usage_json(timeout: Duration) -> AgyCliResult {
+    let mut candidates: Vec<String> = vec!["agy".to_string()];
+    #[cfg(windows)]
+    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+        let fallback = PathBuf::from(local_app_data).join("agy").join("bin").join("agy.exe");
+        if fallback.is_file() {
+            candidates.push(fallback.to_string_lossy().into_owned());
+        }
+    }
+
+    for program in candidates {
+        let mut command = silent_command(&program);
+        command
+            .args(["usage", "--json"])
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped());
+        match captured_output_with_timeout(&mut command, timeout.saturating_sub(PIPE_GRACE)) {
+            Ok(output) => {
+                if !output.status.success() {
+                    log::info!(
+                        "[plugin:antigravity] agy usage exited with status {:?}",
+                        output.status.code()
+                    );
+                }
+                return classify_agy_output(
+                    output.status.success(),
+                    &String::from_utf8_lossy(&output.stdout),
+                    &String::from_utf8_lossy(&output.stderr),
+                );
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(err) => {
+                log::warn!("{}", agy_failure_log(&err));
+                return AgyCliResult::Failed { auth_failed: false };
+            }
+        }
+    }
+    AgyCliResult::NotFound
+}
+
+fn inject_agy_cli<'js>(
+    ctx: &Ctx<'js>,
+    host: &Object<'js>,
+    deadline: ProbeDeadline,
+) -> rquickjs::Result<()> {
+    let agy_cli = Object::new(ctx.clone())?;
+    agy_cli.set(
+        "usage",
+        Function::new(ctx.clone(), move |_ctx_inner: Ctx<'_>| -> rquickjs::Result<String> {
+            let result = match deadline
+                .clamp_duration_reserving(AGY_CLI_TIMEOUT, AGY_CLI_PROBE_RESERVE)
+            {
+                Some(timeout) => run_agy_usage_json(timeout),
+                None => {
+                    log::warn!("[plugin:antigravity] agy usage skipped: no probe time left");
+                    AgyCliResult::Failed { auth_failed: false }
+                }
+            };
+            Ok(serde_json::to_string(&result)
+                .unwrap_or_else(|_| r#"{"status":"failed","authFailed":false}"#.to_string()))
+        })?,
+    )?;
+    host.set("agyCli", agy_cli)?;
     Ok(())
 }
 
@@ -1717,36 +1852,89 @@ pub(crate) fn output_with_timeout(
     command: &mut Command,
     timeout: Duration,
 ) -> std::io::Result<std::process::Output> {
-    let program = command.get_program().to_string_lossy().into_owned();
-    let mut child = command
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()?;
-    let mut stdout = child.stdout.take();
-    let reader = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        if let Some(out) = stdout.as_mut() {
-            let _ = std::io::Read::read_to_end(out, &mut buf);
+    captured_output_with_timeout(command.stderr(std::process::Stdio::null()), timeout)
+}
+
+/// How long a child that exited right at its limit gets for its last output to be read.
+const PIPE_GRACE: Duration = Duration::from_millis(500);
+
+/// What a child wrote to one of its pipes, read on a thread of its own: a full pipe would stall it.
+struct PipeOutput {
+    read: std::sync::Arc<Mutex<Vec<u8>>>,
+    /// Disconnects once the pipe closes.
+    closed: std::sync::mpsc::Receiver<()>,
+}
+
+impl PipeOutput {
+    fn drain(pipe: Option<impl std::io::Read + Send + 'static>) -> Self {
+        let read = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let (open, closed) = std::sync::mpsc::channel();
+        if let Some(mut pipe) = pipe {
+            // Weak: output nobody waits for anymore is dropped, not collected.
+            let kept = std::sync::Arc::downgrade(&read);
+            std::thread::spawn(move || {
+                let _open: std::sync::mpsc::Sender<()> = open;
+                let mut chunk = [0; 8192];
+                loop {
+                    match pipe.read(&mut chunk) {
+                        Ok(0) => break,
+                        Ok(len) => {
+                            if let Some(kept) = kept.upgrade() {
+                                kept.lock()
+                                    .unwrap_or_else(|e| e.into_inner())
+                                    .extend_from_slice(&chunk[..len]);
+                            }
+                        }
+                        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                        Err(_) => break,
+                    }
+                }
+            });
         }
-        buf
-    });
+        Self { read, closed }
+    }
+
+    /// Everything up to the pipe's end, or what was read by `until` when something keeps it open.
+    fn collect(self, until: Instant) -> Vec<u8> {
+        let _ = self
+            .closed
+            .recv_timeout(until.saturating_duration_since(Instant::now()));
+        std::mem::take(&mut *self.read.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+}
+
+fn timed_out_error(program: &str, timeout: Duration) -> std::io::Error {
+    std::io::Error::new(
+        std::io::ErrorKind::TimedOut,
+        format!("{program} timed out after {}s", timeout.as_secs()),
+    )
+}
+
+/// `output_with_timeout` with the caller's own stderr: kept when it is piped. A process the child
+/// left behind can hold its pipes open, so the wait for them ends at `timeout` too, or `PIPE_GRACE`
+/// after an exit just before it.
+fn captured_output_with_timeout(
+    command: &mut Command,
+    timeout: Duration,
+) -> std::io::Result<std::process::Output> {
+    let program = command.get_program().to_string_lossy().into_owned();
+    let mut child = command.stdout(std::process::Stdio::piped()).spawn()?;
+    let stdout = PipeOutput::drain(child.stdout.take());
+    let stderr = PipeOutput::drain(child.stderr.take());
     let start = Instant::now();
     loop {
         if let Some(status) = child.try_wait()? {
-            let stdout = reader.join().unwrap_or_default();
+            let until = (start + timeout).max(Instant::now() + PIPE_GRACE);
             return Ok(std::process::Output {
                 status,
-                stdout,
-                stderr: Vec::new(),
+                stdout: stdout.collect(until),
+                stderr: stderr.collect(until),
             });
         }
         if start.elapsed() >= timeout {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::TimedOut,
-                format!("{program} timed out after {}s", timeout.as_secs()),
-            ));
+            return Err(timed_out_error(&program, timeout));
         }
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -6114,5 +6302,133 @@ wait
             );
             assert!(missing.is_err(), "cursor-x must not receive cursorAuth");
         });
+    }
+
+    #[test]
+    fn agy_cli_is_only_injected_for_antigravity_plugin() {
+        let rt = Runtime::new().expect("runtime");
+        let ctx = Context::full(&rt).expect("context");
+        ctx.with(|ctx| {
+            let app_data = std::env::temp_dir();
+            inject_host_api(&ctx, "antigravity", &app_data, "0.0.0").expect("inject");
+            let has_usage: bool = ctx
+                .eval(r#"typeof __openusage_ctx.host.agyCli.usage === "function""#)
+                .expect("agyCli.usage");
+            assert!(has_usage);
+        });
+
+        let ctx = Context::full(&rt).expect("context");
+        ctx.with(|ctx| {
+            let app_data = std::env::temp_dir();
+            inject_host_api(&ctx, "claude", &app_data, "0.0.0").expect("inject");
+            let is_undef: bool = ctx
+                .eval(r#"typeof __openusage_ctx.host.agyCli === "undefined""#)
+                .expect("claude agyCli");
+            assert!(is_undef, "non-antigravity plugin must not receive agyCli");
+        });
+    }
+
+    #[test]
+    fn agy_output_is_classified_from_both_streams() {
+        let auth_failed = |exited_ok, stdout: &str, stderr: &str| {
+            match classify_agy_output(exited_ok, stdout, stderr) {
+                AgyCliResult::Failed { auth_failed } => auth_failed,
+                _ => panic!("expected a failure for {stdout:?} / {stderr:?}"),
+            }
+        };
+        // Signed out: agy 1.6.1's own words, then the documented headless error, both on stderr.
+        assert!(auth_failed(
+            false,
+            "",
+            "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\n"
+        ));
+        assert!(auth_failed(false, "", "Error: authentication required. Run 'agy' to log in.\n"));
+        assert!(auth_failed(
+            false,
+            r#"{"error":{"code":401,"status":"UNAUTHENTICATED"}}"#,
+            ""
+        ));
+        assert!(auth_failed(
+            true,
+            r#"{"status":"ERROR","error":"invalid_grant: token expired"}"#,
+            ""
+        ));
+
+        assert!(!auth_failed(false, "", "Error: connection timed out"));
+        assert!(!auth_failed(false, "", "Error: Proxy Authentication Required"));
+        assert!(!auth_failed(false, "", "Error: Network Authentication Required"));
+        assert!(!auth_failed(true, "", ""));
+
+        let answer = r#"{"status":"SUCCESS","command":{}}"#;
+        assert!(matches!(
+            classify_agy_output(true, answer, "warning: unauthorized"),
+            AgyCliResult::Ok { stdout } if stdout == answer
+        ));
+    }
+
+    #[test]
+    fn agy_budget_fits_a_cold_run_and_keeps_probe_reserve() {
+        let budget = ProbeDeadline::at(Instant::now() + Duration::from_secs(30))
+            .clamp_duration_reserving(AGY_CLI_TIMEOUT, AGY_CLI_PROBE_RESERVE);
+        assert_eq!(budget, Some(AGY_CLI_TIMEOUT));
+        assert!(AGY_CLI_TIMEOUT > Duration::from_millis(20_800));
+
+        let late = ProbeDeadline::at(Instant::now() + Duration::from_secs(10))
+            .clamp_duration_reserving(AGY_CLI_TIMEOUT, AGY_CLI_PROBE_RESERVE)
+            .expect("8s of budget left");
+        assert!(late <= Duration::from_secs(8) && late > Duration::from_secs(7));
+    }
+
+    #[test]
+    fn stderr_is_kept_only_when_piped() {
+        let command = || {
+            let mut command = silent_command(if cfg!(windows) { "cmd" } else { "sh" });
+            command.args([if cfg!(windows) { "/C" } else { "-c" }, "echo out&& echo err>&2"]);
+            command
+        };
+        let timeout = Duration::from_secs(10);
+        let mut piped = command();
+        piped.stderr(std::process::Stdio::piped());
+        let output = captured_output_with_timeout(&mut piped, timeout).expect("run");
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "out");
+        assert_eq!(String::from_utf8_lossy(&output.stderr).trim(), "err");
+
+        let output = output_with_timeout(&mut command(), timeout).expect("run");
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "out");
+        assert!(output.stderr.is_empty());
+    }
+
+    #[test]
+    fn agy_timeout_log_hides_the_windows_user_name() {
+        let err = timed_out_error(
+            r"C:\Users\Jane Doe\AppData\Local\agy\bin\agy.exe",
+            Duration::from_secs(24),
+        );
+        assert_eq!(
+            agy_failure_log(&err),
+            r"[plugin:antigravity] agy usage failed: C:\Users\[USER]\AppData\Local\agy\bin\agy.exe timed out after 24s"
+        );
+    }
+
+    #[test]
+    fn a_pipe_held_after_exit_does_not_outlast_the_timeout() {
+        // The child exits at once; what it started writes a little later, then holds stdout for 45 s.
+        let mut command = silent_command(if cfg!(windows) { "cmd" } else { "sh" });
+        command.stdin(std::process::Stdio::null()).args(if cfg!(windows) {
+            ["/C", "echo out& start /b ping -n 46 127.0.0.1"]
+        } else {
+            ["-c", "echo out; (sleep 1; echo 127.0.0.1; exec sleep 44) &"]
+        });
+        let start = Instant::now();
+        let output = output_with_timeout(&mut command, Duration::from_secs(10)).expect("run");
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "waited for the held pipe ({:?})",
+            start.elapsed()
+        );
+        assert!(output.status.success());
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.starts_with("out"), "output before the exit: {stdout}");
+        assert!(stdout.contains("127.0.0.1"), "output after the exit: {stdout}");
     }
 }

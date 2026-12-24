@@ -6,6 +6,7 @@
   ]
   var AGY_KEYCHAIN_SERVICE = "gemini"
   var AGY_KEYCHAIN_ACCOUNT = "antigravity"
+  var UNIFIED_KEYCHAIN_ACCOUNT = "antigravity-unified"
   // Production first for the plan and the per-model lists; the quota summary asks daily first
   // (requestQuotaSummaries).
   var CLOUD_CODE_URLS = [
@@ -350,6 +351,20 @@
     } catch (e) {
       ctx.host.log.info("agy keychain read failed: " + String(e))
       return null
+    }
+  }
+
+  // Read-only presence check for Antigravity 2.42+ unified sign-in ("gemini:antigravity-unified").
+  // Only `agy` itself can use that login, so without it the CLI isn't started.
+  function hasUnifiedKeychainLogin(ctx) {
+    if (!ctx.host.keychain || typeof ctx.host.keychain.readGenericPassword !== "function") {
+      return false
+    }
+    try {
+      var raw = ctx.host.keychain.readGenericPassword(AGY_KEYCHAIN_SERVICE, UNIFIED_KEYCHAIN_ACCOUNT)
+      return Boolean(extractAgyTokens(ctx, raw))
+    } catch (e) {
+      return false
     }
   }
 
@@ -1062,6 +1077,72 @@
     return probeDiscovery(ctx, discoverAgyLs(ctx))
   }
 
+  // Official `agy usage --json` CLI output wrapped by the native host:
+  //   { status: "ok", stdout: "<agy json>" } | { status: "not_found" } | { status: "failed", authFailed: bool }
+  // Normalizes snake_case fields into the RetrieveUserQuotaSummary shape so parseQuotaSummary
+  // enforces the exact same bucketId whitelist, ordering, and Argon rules.
+  // The host alone reads agy's errors and tells a missing sign-in apart (authFailed).
+  // Returns { result, state } where state is "ok" | "not_found" | "auth_failed" | "unavailable".
+  function probeAgyCli(ctx) {
+    if (!ctx.host.agyCli || typeof ctx.host.agyCli.usage !== "function") {
+      return { result: null, state: "not_found" }
+    }
+    var raw
+    try {
+      raw = ctx.host.agyCli.usage()
+    } catch (e) {
+      ctx.host.log.warn("agyCli.usage threw: " + String(e))
+      return { result: null, state: "unavailable" }
+    }
+
+    var envelope = ctx.util.tryParseJson(raw)
+    if (!envelope || typeof envelope !== "object") {
+      return { result: null, state: "unavailable" }
+    }
+    if (envelope.status === "not_found") {
+      return { result: null, state: "not_found" }
+    }
+    if (envelope.status === "failed") {
+      return { result: null, state: envelope.authFailed ? "auth_failed" : "unavailable" }
+    }
+    if (envelope.status !== "ok" || typeof envelope.stdout !== "string") {
+      return { result: null, state: "unavailable" }
+    }
+
+    var parsed = ctx.util.tryParseJson(envelope.stdout)
+    if (!parsed || typeof parsed !== "object") {
+      return { result: null, state: "unavailable" }
+    }
+    var groups = parsed.command && parsed.command.data && Array.isArray(parsed.command.data.groups)
+      ? parsed.command.data.groups
+      : null
+    if (!groups) return { result: null, state: "unavailable" }
+
+    var normalized = []
+    for (var i = 0; i < groups.length; i++) {
+      var g = groups[i]
+      if (!g || typeof g !== "object") continue
+      var srcBuckets = Array.isArray(g.buckets) ? g.buckets : []
+      var buckets = []
+      for (var j = 0; j < srcBuckets.length; j++) {
+        var b = srcBuckets[j]
+        if (!b || typeof b !== "object") continue
+        buckets.push({
+          bucketId: b.id,
+          window: b.window,
+          remainingFraction: b.remaining_fraction,
+          resetTime: b.reset_time,
+          disabled: b.disabled,
+        })
+      }
+      normalized.push({ displayName: g.name, buckets: buckets })
+    }
+
+    var lines = parseQuotaSummary(ctx, { groups: normalized })
+    if (!lines || lines.length === 0) return { result: null, state: "unavailable" }
+    return { result: { plan: null, lines: lines }, state: "ok" }
+  }
+
   // Same order as the SQLite path: the stored token while it has a minute left, then our
   // cached refresh of it, then a Google refresh — only on an auth failure or with nothing to try.
   function probeAgyKeychain(ctx, agy, nowSec) {
@@ -1168,15 +1249,24 @@
 
     if (ccResult && !ccResult._authFailed) return ccResult
 
+    // One login that couldn't be checked (network, 5xx, even after a refresh) makes it "unavailable". The
+    // CLI isn't asked then either: it may be signed in to another account.
+    var hasOtherLogin = dbTokenCandidates.length > 0 || Boolean(agy)
+    if ((dbTokenCandidates.length > 0 && !sqliteRefused) || (agy && !agyRefused)) {
+      throw "Antigravity quota data unavailable. Try again later."
+    }
+
+    // Last, since it is slow and reports no plan: `agy` for its unified sign-in. Without the CLI nothing
+    // can use that login, so it counts as none.
+    var agyCli = hasUnifiedKeychainLogin(ctx) ? probeAgyCli(ctx) : { result: null, state: "not_found" }
+    if (agyCli.result) return agyCli.result
+    if (agyCli.state === "unavailable") throw "Antigravity quota data unavailable. Try again later."
+
     // LOGIN_MESSAGE says no login was found; a saved one, even expired, is the user's, and a new install
     // shows its card (use-provider-detection.ts).
-    if (dbTokenCandidates.length === 0 && !agy) throw LOGIN_MESSAGE
-    // "Session expired" asks the user to sign in again (useLoginRecovery), so every login found must be
-    // refused; one that couldn't be checked (network, 5xx, even after a refresh) makes it "unavailable".
-    if ((dbTokenCandidates.length === 0 || sqliteRefused) && (!agy || agyRefused)) {
-      throw "Session expired. Run `agy` to log in again."
-    }
-    throw "Antigravity quota data unavailable. Try again later."
+    if (agyCli.state === "not_found" && !hasOtherLogin) throw LOGIN_MESSAGE
+    // "Session expired" asks the user to sign in again (useLoginRecovery): every login found was refused.
+    throw "Session expired. Run `agy` to log in again."
   }
 
   globalThis.__openusage_plugin = { id: "antigravity", probe: probe }
