@@ -31,7 +31,17 @@ pub fn run_in_terminal(command: String) -> Result<(), String> {
     if !is_allowed(&command) {
         return Err(format!("command not allowed: {command}"));
     }
-    open_terminal(&command, None, &[])
+    // The card also finds `agy` where its installer puts it, so the terminal must too.
+    let path = (command == "agy").then(agy_path).flatten();
+    let set = path.as_deref().map(|path| ("PATH", Path::new(path)));
+    open_terminal(&command, set, &[])
+}
+
+/// This app's `PATH` with the folder of Google's `agy` installer at its end.
+fn agy_path() -> Option<std::ffi::OsString> {
+    let current = std::env::var_os("PATH").unwrap_or_default();
+    let dir = crate::plugin_engine::host_api::agy_install_dir()?;
+    std::env::join_paths(std::env::split_paths(&current).chain([dir])).ok()
 }
 
 /// Runs a fixed login command (never text from the webview) in a new terminal in the user's home
@@ -83,6 +93,14 @@ pub fn open_taskbar_settings() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(windows)]
+    fn the_terminal_finds_agy_where_its_installer_puts_it() {
+        let path = agy_path().expect("path");
+        let last = std::env::split_paths(&path).last().expect("a folder");
+        assert!(last.ends_with(r"agy\bin"), "{last:?}");
+    }
 
     #[test]
     fn only_known_login_commands_are_allowed() {
