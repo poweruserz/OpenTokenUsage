@@ -371,7 +371,7 @@ describe("SettingsPage", () => {
     render(<SettingsPage {...defaultProps} />)
     await openCategory("Appearance")
     expect(screen.getByText("Theme")).toBeInTheDocument()
-    expect(screen.getByText("Dark (pure black), light or Halloween")).toBeInTheDocument()
+    expect(screen.getByText("Dark (pure black), light or Christmas")).toBeInTheDocument()
     expect(screen.queryByText("Windows")).toBeNull()
     expect(screen.queryByText("OLED")).toBeNull()
     expect(screen.getByText("Light")).toBeInTheDocument()

@@ -408,7 +408,7 @@ export const messages: Messages = {
   "settings.strip.desktopCycleHint": "一个小组件，每个提供商显示 8 秒",
 
 
-  "settings.theme.halloween": "万圣节",
+  "settings.theme.christmas": "圣诞节",
 
 
   "settings.theme.glass": "玻璃",
@@ -631,7 +631,7 @@ export const messages: Messages = {
   "settings.tray.auto": "自动",
   "settings.tray.tightest": "用量最高",
   "settings.theme.title": "主题",
-  "settings.theme.desc": "深色（纯黑）、浅色或万圣节",
+  "settings.theme.desc": "深色（纯黑）、浅色或圣诞节",
   "settings.theme.light": "浅色",
   "settings.theme.dark": "深色",
   "settings.theme.darkHint": "纯黑，适合 OLED 屏幕",

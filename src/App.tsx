@@ -329,7 +329,7 @@ function App() {
     detectProviders,
   })
 
-  useSettingsTheme(themeMode)
+  useSettingsTheme(themeMode, setThemeMode)
   useGlass()
 
   const {

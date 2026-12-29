@@ -406,7 +406,7 @@ export const en = {
   "settings.strip.desktopCycleHint": "One widget showing each provider for 8 seconds",
 
 
-  "settings.theme.halloween": "Halloween",
+  "settings.theme.christmas": "Christmas",
 
 
   "settings.theme.glass": "Glass",
@@ -629,7 +629,7 @@ export const en = {
   "settings.tray.auto": "Auto",
   "settings.tray.tightest": "Most used",
   "settings.theme.title": "Theme",
-  "settings.theme.desc": "Dark (pure black), light or Halloween",
+  "settings.theme.desc": "Dark (pure black), light or Christmas",
   "settings.theme.light": "Light",
   "settings.theme.dark": "Dark",
   "settings.theme.darkHint": "Pure black, easy on OLED screens",

@@ -18,8 +18,8 @@ export type PluginSettings = {
 
 export type AutoUpdateInterval = 5 | 15 | 30 | 60 | "smart";
 
-/** "dark" is pure black (the former OLED theme); "halloween" is that black with pumpkin orange. */
-export type ThemeMode = "dark" | "light" | "halloween";
+/** "dark" is pure black (the former OLED theme); "christmas" is that black with pine green. */
+export type ThemeMode = "dark" | "light" | "christmas";
 
 export type DisplayMode = "used" | "left";
 
@@ -41,6 +41,7 @@ const SETTINGS_STORE_PATH = "settings.json";
 const PLUGIN_SETTINGS_KEY = "plugins";
 const AUTO_UPDATE_SETTINGS_KEY = "autoUpdateInterval";
 const THEME_MODE_KEY = "themeMode";
+const CHRISTMAS_OFF_KEY = "christmasThemeOff";
 const DISPLAY_MODE_KEY = "displayMode";
 const RESET_TIMER_DISPLAY_MODE_KEY = "resetTimerDisplayMode";
 const TIME_FORMAT_MODE_KEY = "timeFormatMode";
@@ -95,7 +96,7 @@ export const DEFAULT_GLOBAL_SHORTCUT: GlobalShortcut = null;
 export const DEFAULT_START_ON_LOGIN = true;
 
 const AUTO_UPDATE_INTERVALS: AutoUpdateInterval[] = [5, 15, 30, 60, "smart"];
-const THEME_MODES: ThemeMode[] = ["dark", "light", "halloween"];
+const THEME_MODES: ThemeMode[] = ["dark", "light", "christmas"];
 const DISPLAY_MODES: DisplayMode[] = ["used", "left"];
 const RESET_TIMER_DISPLAY_MODES: ResetTimerDisplayMode[] = ["relative", "absolute"];
 const TIME_FORMAT_MODES: TimeFormatMode[] = ["auto", "12h", "24h"];
@@ -281,15 +282,24 @@ function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === "string" && THEME_MODES.includes(value as ThemeMode);
 }
 
+/** Through 10 January 2027 everyone sees the Christmas theme, unless they pick another one meanwhile. */
+export function isChristmasSeason(): boolean {
+  return new Date() < new Date(2027, 0, 11);
+}
+
 export async function loadThemeMode(): Promise<ThemeMode> {
+  if (isChristmasSeason() && (await store.get<unknown>(CHRISTMAS_OFF_KEY)) !== true) return "christmas";
   const stored = await store.get<unknown>(THEME_MODE_KEY);
   if (isThemeMode(stored)) return stored;
-  // Older builds also had "system" and "oled"; everything but light is dark now.
+  // Older builds also had "system", "oled" and "halloween"; all of them are dark now.
   return DEFAULT_THEME_MODE;
 }
 
 export async function saveThemeMode(mode: ThemeMode): Promise<void> {
-  await store.set(THEME_MODE_KEY, mode);
+  const season = isChristmasSeason();
+  if (season) await store.set(CHRISTMAS_OFF_KEY, mode !== "christmas");
+  // Picked during the season, Christmas ends with it: the user's own theme stays stored.
+  if (!season || mode !== "christmas") await store.set(THEME_MODE_KEY, mode);
   await store.save();
 }
 

@@ -408,7 +408,7 @@ export const messages: Messages = {
   "settings.strip.desktopCycleHint": "各プロバイダーを 8 秒ずつ表示する 1 つのウィジェット",
 
 
-  "settings.theme.halloween": "ハロウィン",
+  "settings.theme.christmas": "クリスマス",
 
 
   "settings.theme.glass": "ガラス",
@@ -631,7 +631,7 @@ export const messages: Messages = {
   "settings.tray.auto": "自動",
   "settings.tray.tightest": "最も使用中",
   "settings.theme.title": "テーマ",
-  "settings.theme.desc": "ダーク（完全な黒）、ライト、またはハロウィン",
+  "settings.theme.desc": "ダーク（完全な黒）、ライト、またはクリスマス",
   "settings.theme.light": "ライト",
   "settings.theme.dark": "ダーク",
   "settings.theme.darkHint": "完全な黒。OLED ディスプレイに最適",

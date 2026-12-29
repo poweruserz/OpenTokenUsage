@@ -408,7 +408,7 @@ export const messages: Messages = {
   "settings.strip.desktopCycleHint": "Um único widget que mostra cada provedor por 8 segundos",
 
 
-  "settings.theme.halloween": "Halloween",
+  "settings.theme.christmas": "Natal",
 
 
   "settings.theme.glass": "Vidro",
@@ -631,7 +631,7 @@ export const messages: Messages = {
   "settings.tray.auto": "Automático",
   "settings.tray.tightest": "Mais usado",
   "settings.theme.title": "Tema",
-  "settings.theme.desc": "Escuro (preto puro), claro ou Halloween",
+  "settings.theme.desc": "Escuro (preto puro), claro ou Natal",
   "settings.theme.light": "Claro",
   "settings.theme.dark": "Escuro",
   "settings.theme.darkHint": "Preto puro, ideal para telas OLED",

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { buildSettingsBackup, resetAllSettings, restoreSettingsBackup } from "@/lib/settings-backup"
-import { loadAlertSettings, loadProviderDetectionPending, loadThemeMode } from "@/lib/settings"
+import { loadAlertSettings, loadProviderDetectionPending } from "@/lib/settings"
 
 const storeState = new Map<string, unknown>()
 
@@ -66,7 +66,7 @@ describe("settings backup", () => {
     storeState.set("themeMode", "light")
     storeState.set("panelPosition", { x: 1, y: 2 })
     expect(await restoreSettingsBackup(text)).toEqual({ ok: true })
-    expect(await loadThemeMode()).toBe("dark")
+    expect(storeState.has("themeMode")).toBe(false)
     // Not a backed-up preference: this PC keeps it.
     expect(storeState.get("panelPosition")).toEqual({ x: 1, y: 2 })
   })
