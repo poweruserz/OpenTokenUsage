@@ -8,9 +8,7 @@ import { useAppUiStore } from "@/stores/app-ui-store"
  * once a release ships two versions after its `since` (new-features.test.ts fails until then).
  */
 export const NEW_FEATURES = {
-  trayClock: { since: "0.10.0", category: "taskbar" },
-  // Not "stripLook": 0.9.1 used that id, and whoever saw it then wouldn't get this badge.
-  stripToday: { since: "0.10.0", category: "taskbar" },
+  christmasTheme: { since: "0.10.2", category: "appearance" },
 } as const satisfies Record<string, { since: string; category: string }>
 
 export type NewFeatureId = keyof typeof NEW_FEATURES

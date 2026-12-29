@@ -408,7 +408,7 @@ export const messages: Messages = {
   "settings.strip.desktopCycleHint": "Un seul widget qui affiche chaque fournisseur pendant 8 secondes",
 
 
-  "settings.theme.halloween": "Halloween",
+  "settings.theme.christmas": "Noël",
 
 
   "settings.theme.glass": "Verre",
@@ -631,7 +631,7 @@ export const messages: Messages = {
   "settings.tray.auto": "Automatique",
   "settings.tray.tightest": "La plus utilisée",
   "settings.theme.title": "Thème",
-  "settings.theme.desc": "Sombre (noir pur), clair ou Halloween",
+  "settings.theme.desc": "Sombre (noir pur), clair ou Noël",
   "settings.theme.light": "Clair",
   "settings.theme.dark": "Sombre",
   "settings.theme.darkHint": "Noir pur, idéal pour les écrans OLED",
@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "Cliquez pour définir",
   "settings.shortcut.record": "Appuyez sur les touches du raccourci",
   "settings.shortcut.clear": "Effacer le raccourci",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "Appuyez sur Échap pendant l'enregistrement pour effacer.",
   "settings.startOnLogin.title": "Démarrage",
   "settings.startOnLogin.desc": "Ouvrir OpenTokenUsage lorsque vous vous connectez à Windows",

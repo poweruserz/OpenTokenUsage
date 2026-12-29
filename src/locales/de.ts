@@ -408,7 +408,7 @@ export const messages: Messages = {
   "settings.strip.desktopCycleHint": "Ein Widget, das jeden Anbieter 8 Sekunden lang zeigt",
 
 
-  "settings.theme.halloween": "Halloween",
+  "settings.theme.christmas": "Weihnachten",
 
 
   "settings.theme.glass": "Glas",
@@ -631,7 +631,7 @@ export const messages: Messages = {
   "settings.tray.auto": "Automatisch",
   "settings.tray.tightest": "Am stärksten genutzt",
   "settings.theme.title": "Design",
-  "settings.theme.desc": "Dunkel (reines Schwarz), hell oder Halloween",
+  "settings.theme.desc": "Dunkel (reines Schwarz), hell oder Weihnachten",
   "settings.theme.light": "Hell",
   "settings.theme.dark": "Dunkel",
   "settings.theme.darkHint": "Reines Schwarz, ideal für OLED-Bildschirme",
@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "Zum Festlegen klicken",
   "settings.shortcut.record": "Tasten für die Tastenkombination drücken",
   "settings.shortcut.clear": "Tastenkombination löschen",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "Zum Löschen während der Aufzeichnung Esc drücken.",
   "settings.startOnLogin.title": "Autostart",
   "settings.startOnLogin.desc": "OpenTokenUsage bei der Anmeldung bei Windows öffnen",

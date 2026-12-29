@@ -408,7 +408,7 @@ export const messages: Messages = {
   "settings.strip.desktopCycleHint": "각 제공자를 8초씩 보여 주는 위젯 하나",
 
 
-  "settings.theme.halloween": "핼러윈",
+  "settings.theme.christmas": "크리스마스",
 
 
   "settings.theme.glass": "유리",
@@ -631,7 +631,7 @@ export const messages: Messages = {
   "settings.tray.auto": "자동",
   "settings.tray.tightest": "가장 많이 사용",
   "settings.theme.title": "테마",
-  "settings.theme.desc": "다크(완전한 검정), 라이트 또는 핼러윈",
+  "settings.theme.desc": "다크(완전한 검정), 라이트 또는 크리스마스",
   "settings.theme.light": "밝게",
   "settings.theme.dark": "다크",
   "settings.theme.darkHint": "완전한 검정, OLED 화면에 적합",
@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "클릭하여 설정",
   "settings.shortcut.record": "바로 가기 키를 기록하려면 키를 누르세요",
   "settings.shortcut.clear": "바로 가기 키 지우기",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "기록 중에 Esc 키를 누르면 지워집니다.",
   "settings.startOnLogin.title": "시작 프로그램",
   "settings.startOnLogin.desc": "Windows에 로그인할 때 OpenTokenUsage 열기",

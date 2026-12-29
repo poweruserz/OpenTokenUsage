@@ -408,7 +408,7 @@ export const messages: Messages = {
   "settings.strip.desktopCycleHint": "Her sağlayıcıyı 8 saniye gösteren tek bir widget",
 
 
-  "settings.theme.halloween": "Cadılar Bayramı",
+  "settings.theme.christmas": "Noel",
 
 
   "settings.theme.glass": "Cam",
@@ -631,7 +631,7 @@ export const messages: Messages = {
   "settings.tray.auto": "Otomatik",
   "settings.tray.tightest": "En çok kullanılan",
   "settings.theme.title": "Tema",
-  "settings.theme.desc": "Koyu (tam siyah), açık veya Cadılar Bayramı",
+  "settings.theme.desc": "Koyu (tam siyah), açık veya Noel",
   "settings.theme.light": "Açık",
   "settings.theme.dark": "Koyu",
   "settings.theme.darkHint": "Tam siyah, OLED ekranlar için ideal",
@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "Ayarlamak için tıklayın",
   "settings.shortcut.record": "Kısayolu kaydetmek için tuşlara basın",
   "settings.shortcut.clear": "Kısayolu temizle",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "Kayıt sırasında temizlemek için Esc tuşuna basın.",
   "settings.startOnLogin.title": "Başlangıç",
   "settings.startOnLogin.desc": "Windows'ta oturum açıldığında OpenTokenUsage başlasın",

@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.10.2
+
+A Christmas theme for the holidays, and the Win key works in the global shortcut.
+
+### New Features
+- **Christmas theme**, in place of Halloween: pure black with pine green, and a string of lights along the top. It is on for everyone through January 10, then your own theme comes back. To switch it off sooner, pick another theme (Settings → Appearance → Theme). If you used Halloween, your own theme is now Dark
+
+### Bug Fixes
+- Global shortcut: the Win key was saved as Ctrl. If you recorded a shortcut with Win, record it again (Settings → App; #159, thanks @foundObjects)
+- Restoring a settings file with an unknown format version is refused, instead of resetting your settings (#146, thanks @foundObjects)
+- A provider's page no longer shows the outage badge of the provider you looked at before (#147, thanks @foundObjects)
+- Year grid, streaks and usage exports: where clocks change for summer time, late-night usage no longer counts on the wrong day (#148, thanks @foundObjects)
+- The app loads only your language and the pages you open (#150 and #151, thanks @foundObjects)
+- Tauri, the framework the app is built on, is updated to 2.13.1, which closes a security hole (#152, thanks @foundObjects)
+
 ## v0.10.1
 
 Antigravity is now read only through Google's own command line tool, and old values no longer pass for current ones.

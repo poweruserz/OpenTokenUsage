@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   DEFAULT_AUTO_UPDATE_INTERVAL,
   DEFAULT_DISPLAY_MODE,
@@ -280,30 +280,55 @@ describe("settings", () => {
     await expect(loadAutoUpdateInterval()).resolves.toBe(DEFAULT_AUTO_UPDATE_INTERVAL)
   })
 
-  it("loads default theme mode when missing", async () => {
-    await expect(loadThemeMode()).resolves.toBe(DEFAULT_THEME_MODE)
-  })
+  describe("theme mode", () => {
+    beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 11) }))
+    afterEach(() => void vi.useRealTimers())
 
-  it("loads stored theme mode", async () => {
-    storeState.set("themeMode", "dark")
-    await expect(loadThemeMode()).resolves.toBe("dark")
-  })
+    it("loads default theme mode when missing", async () => {
+      await expect(loadThemeMode()).resolves.toBe(DEFAULT_THEME_MODE)
+    })
 
-  it("saves theme mode", async () => {
-    await saveThemeMode("light")
-    await expect(loadThemeMode()).resolves.toBe("light")
-  })
+    it("loads stored theme mode", async () => {
+      storeState.set("themeMode", "dark")
+      await expect(loadThemeMode()).resolves.toBe("dark")
+    })
 
-  it("moves the old system and OLED themes to dark", async () => {
-    storeState.set("themeMode", "system")
-    await expect(loadThemeMode()).resolves.toBe("dark")
-    storeState.set("themeMode", "oled")
-    await expect(loadThemeMode()).resolves.toBe("dark")
-  })
+    it("saves theme mode", async () => {
+      await saveThemeMode("light")
+      await expect(loadThemeMode()).resolves.toBe("light")
+    })
 
-  it("falls back to default for invalid theme mode", async () => {
-    storeState.set("themeMode", "invalid")
-    await expect(loadThemeMode()).resolves.toBe(DEFAULT_THEME_MODE)
+    it("moves the old system and OLED themes to dark", async () => {
+      storeState.set("themeMode", "system")
+      await expect(loadThemeMode()).resolves.toBe("dark")
+      storeState.set("themeMode", "oled")
+      await expect(loadThemeMode()).resolves.toBe("dark")
+    })
+
+    it("falls back to default for invalid theme mode", async () => {
+      storeState.set("themeMode", "invalid")
+      await expect(loadThemeMode()).resolves.toBe(DEFAULT_THEME_MODE)
+    })
+
+    it("shows Christmas through 10 January, then the user's own theme again", async () => {
+      storeState.set("themeMode", "light")
+      vi.setSystemTime(new Date(2027, 0, 10, 23, 59))
+      await expect(loadThemeMode()).resolves.toBe("christmas")
+      vi.setSystemTime(new Date(2027, 0, 11))
+      await expect(loadThemeMode()).resolves.toBe("light")
+    })
+
+    it("keeps another theme picked during the season, and Christmas picked again ends with it", async () => {
+      vi.setSystemTime(new Date(2027, 0, 1))
+      await saveThemeMode("light")
+      await expect(loadThemeMode()).resolves.toBe("light")
+      await saveThemeMode("christmas")
+      await expect(loadThemeMode()).resolves.toBe("christmas")
+      vi.setSystemTime(new Date(2027, 0, 11))
+      await expect(loadThemeMode()).resolves.toBe("light")
+      await saveThemeMode("christmas")
+      await expect(loadThemeMode()).resolves.toBe("christmas")
+    })
   })
 
   it("loads default display mode when missing", async () => {

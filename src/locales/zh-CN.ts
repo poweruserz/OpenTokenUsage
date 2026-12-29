@@ -408,7 +408,7 @@ export const messages: Messages = {
   "settings.strip.desktopCycleHint": "一个小组件，每个提供商显示 8 秒",
 
 
-  "settings.theme.halloween": "万圣节",
+  "settings.theme.christmas": "圣诞节",
 
 
   "settings.theme.glass": "玻璃",
@@ -631,7 +631,7 @@ export const messages: Messages = {
   "settings.tray.auto": "自动",
   "settings.tray.tightest": "用量最高",
   "settings.theme.title": "主题",
-  "settings.theme.desc": "深色（纯黑）、浅色或万圣节",
+  "settings.theme.desc": "深色（纯黑）、浅色或圣诞节",
   "settings.theme.light": "浅色",
   "settings.theme.dark": "深色",
   "settings.theme.darkHint": "纯黑，适合 OLED 屏幕",
@@ -645,6 +645,7 @@ export const messages: Messages = {
   "settings.shortcut.clickToSet": "单击以设置",
   "settings.shortcut.record": "按下按键以录制快捷键",
   "settings.shortcut.clear": "清除快捷键",
+  "settings.shortcut.win": "Win",
   "settings.shortcut.hint": "录制时按 Esc 可清除。",
   "settings.startOnLogin.title": "启动",
   "settings.startOnLogin.desc": "登录 Windows 时打开 OpenTokenUsage",

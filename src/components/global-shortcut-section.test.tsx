@@ -24,25 +24,38 @@ describe("GlobalShortcutSection", () => {
     vi.useRealTimers()
   })
 
-  it("formats persisted shortcuts for display", () => {
-    renderSection("CommandOrControl+Alt+Delete")
-    expect(screen.getByText("Ctrl + Alt + Delete")).toBeInTheDocument()
+  it.each([
+    ["CommandOrControl+Alt+Delete", "Ctrl + Alt + Delete"],
+    ["Control+Shift+U", "Ctrl + Shift + U"],
+    ["Super+Shift+U", "Win + Shift + U"],
+    ["Command+Shift+U", "Win + Shift + U"],
+    ["Super+CommandOrControl+A", "Win + Ctrl + A"],
+  ])("formats saved %s for display", (shortcut, display) => {
+    renderSection(shortcut)
+    expect(screen.getByText(display)).toBeInTheDocument()
   })
 
-  it("records and saves CommandOrControl + Shift + key", async () => {
+  it.each([
+    ["MetaLeft", "Win", "Super"],
+    ["MetaRight", "Win", "Super"],
+    ["ControlLeft", "Ctrl", "CommandOrControl"],
+    ["ControlRight", "Ctrl", "CommandOrControl"],
+  ])("records %s + Shift + U", async (code, label, modifier) => {
     const { onGlobalShortcutChange } = renderSection()
     const textbox = await startRecording()
 
-    fireEvent.keyDown(textbox, { key: "Meta", code: "MetaLeft" })
+    fireEvent.keyDown(textbox, { code })
+    expect(textbox).toHaveTextContent(label)
     fireEvent.keyDown(textbox, { key: "Shift", code: "ShiftLeft" })
     fireEvent.keyDown(textbox, { key: "U", code: "KeyU" })
-    expect(screen.getByText("Ctrl + Shift + U")).toBeInTheDocument()
+    expect(textbox).toHaveTextContent(`${label} + Shift + U`)
 
     fireEvent.keyUp(textbox, { key: "U", code: "KeyU" })
     fireEvent.keyUp(textbox, { key: "Shift", code: "ShiftLeft" })
-    fireEvent.keyUp(textbox, { key: "Meta", code: "MetaLeft" })
+    expect(onGlobalShortcutChange).not.toHaveBeenCalled()
+    fireEvent.keyUp(textbox, { code })
 
-    expect(onGlobalShortcutChange).toHaveBeenCalledWith("CommandOrControl+Shift+U")
+    expect(onGlobalShortcutChange).toHaveBeenCalledWith(`${modifier}+Shift+U`)
     expect(screen.queryByRole("textbox", { name: /Press keys/i })).toBeNull()
   })
 
@@ -50,36 +63,38 @@ describe("GlobalShortcutSection", () => {
     const { onGlobalShortcutChange } = renderSection()
     const textbox = await startRecording()
 
-    fireEvent.keyDown(textbox, { key: "Meta", code: "MetaLeft" })
+    fireEvent.keyDown(textbox, { key: "Control", code: "ControlLeft" })
     fireEvent.keyDown(textbox, { key: "Enter", code: "Enter" })
     expect(screen.getByText("Ctrl + Enter")).toBeInTheDocument()
     fireEvent.keyUp(textbox, { key: "Enter", code: "Enter" })
-    fireEvent.keyUp(textbox, { key: "Meta", code: "MetaLeft" })
+    fireEvent.keyUp(textbox, { key: "Control", code: "ControlLeft" })
     expect(onGlobalShortcutChange).toHaveBeenLastCalledWith("CommandOrControl+Return")
 
     const textbox2 = await startRecording()
-    fireEvent.keyDown(textbox2, { key: "Meta", code: "MetaLeft" })
+    fireEvent.keyDown(textbox2, { key: "Control", code: "ControlLeft" })
     fireEvent.keyDown(textbox2, { key: "1", code: "Numpad1" })
     expect(screen.getByText("Ctrl + Num1")).toBeInTheDocument()
     fireEvent.keyUp(textbox2, { key: "1", code: "Numpad1" })
-    fireEvent.keyUp(textbox2, { key: "Meta", code: "MetaLeft" })
+    fireEvent.keyUp(textbox2, { key: "Control", code: "ControlLeft" })
     expect(onGlobalShortcutChange).toHaveBeenLastCalledWith("CommandOrControl+Numpad1")
   })
 
-  it("deduplicates Meta + Control into one CommandOrControl modifier", async () => {
+  it("keeps Win and Ctrl distinct while deduplicating both sides of a modifier", async () => {
     const { onGlobalShortcutChange } = renderSection()
     const textbox = await startRecording()
 
     fireEvent.keyDown(textbox, { key: "Meta", code: "MetaLeft" })
+    fireEvent.keyDown(textbox, { key: "Meta", code: "MetaRight" })
     fireEvent.keyDown(textbox, { key: "Control", code: "ControlLeft" })
     fireEvent.keyDown(textbox, { key: "A", code: "KeyA" })
-    expect(screen.getByText("Ctrl + A")).toBeInTheDocument()
+    expect(textbox).toHaveTextContent("Win + Ctrl + A")
 
     fireEvent.keyUp(textbox, { key: "A", code: "KeyA" })
     fireEvent.keyUp(textbox, { key: "Control", code: "ControlLeft" })
+    fireEvent.keyUp(textbox, { key: "Meta", code: "MetaRight" })
     fireEvent.keyUp(textbox, { key: "Meta", code: "MetaLeft" })
 
-    expect(onGlobalShortcutChange).toHaveBeenCalledWith("CommandOrControl+A")
+    expect(onGlobalShortcutChange).toHaveBeenCalledWith("Super+CommandOrControl+A")
   })
 
   it("records and saves Alt shortcuts", async () => {
@@ -161,7 +176,7 @@ describe("GlobalShortcutSection", () => {
 
     fireEvent.keyDown(textbox, { key: "Meta", code: "MetaLeft" })
     fireEvent.keyDown(textbox, { key: "Q", code: "KeyQ" })
-    expect(screen.getByText("Ctrl + Q")).toBeInTheDocument()
+    expect(screen.getByText("Win + Q")).toBeInTheDocument()
 
     fireEvent.blur(textbox)
     expect(onGlobalShortcutChange).not.toHaveBeenCalled()
