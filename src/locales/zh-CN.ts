@@ -794,7 +794,8 @@ export const messages: Messages = {
   "alert.spike.title": "{provider}：{folder} 的 Token 消耗很快",
   "alert.spike.body": "一刻钟内用了 {tokens} 个 Token，是平时的 {times} 倍。是不是有代理陷入了循环？",
   "alert.update.title": "OpenTokenUsage {version} 已就绪",
-  "alert.update.body": "打开面板，选择“重启以更新”。",
+  "alert.update.install": "立即更新",
+  "alert.update.learnMore": "了解详细信息",
   "alert.signIn.title": "{provider}：请重新登录",
   "alert.signIn.body": "重新登录之前，它的用量不会更新。",
 

@@ -794,7 +794,8 @@ export const messages: Messages = {
   "alert.spike.title": "{provider}: {folder} のトークン消費が急増しています",
   "alert.spike.body": "15 分間で {tokens} トークン、普段の {times} 倍です。エージェントがループしていませんか？",
   "alert.update.title": "OpenTokenUsage {version} の準備ができました",
-  "alert.update.body": "パネルを開いて「再起動して更新」を選んでください。",
+  "alert.update.install": "今すぐ更新",
+  "alert.update.learnMore": "詳細情報",
   "alert.signIn.title": "{provider}: 再度サインインしてください",
   "alert.signIn.body": "再度サインインするまで使用量は更新されません。",
 

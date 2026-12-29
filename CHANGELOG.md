@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.10.3
+
+Bars on the taskbar strip, and an update notification you can answer.
+
+### New Features
+- **Bars on the taskbar strip**: a thin bar under each percent, as on the desktop widgets, so both limits read at a glance. Off by default (Settings → Taskbar & desktop → Taskbar strip → Bars under the numbers; #161, thanks @MGMyJay)
+- **Buttons on the update notification**: **Update now** installs the update right away, **Learn more** opens its release notes, and a click on the notification opens the panel. You will first see them when the next version comes out
+
 ## v0.10.2
 
 A Christmas theme for the holidays, and the Win key works in the global shortcut.

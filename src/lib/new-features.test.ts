@@ -51,7 +51,7 @@ describe("new-feature badges", () => {
     const next = renderHook(() => useNewFeatures("appearance"))
     // The second read is the opened group's: by then this visit's badges are in.
     await waitFor(() => expect(loadSeenNewFeatures).toHaveBeenCalledTimes(reads + 2))
-    expect(next.result.current.shown.size).toBe(0)
+    expect(next.result.current.shown.has("christmasTheme")).toBe(false)
     next.unmount()
   })
 

@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { getVersion } from "@tauri-apps/api/app"
 import { invoke, isTauri } from "@tauri-apps/api/core"
+import { listen } from "@tauri-apps/api/event"
 import { check, type Update } from "@tauri-apps/plugin-updater"
 import { relaunch } from "@tauri-apps/plugin-process"
-import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification"
+import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification"
 import { t } from "@/lib/i18n"
 import {
   loadAlertSettings,
@@ -49,7 +50,12 @@ async function notifyUpdateReady(version: string) {
   let granted = await isPermissionGranted()
   if (!granted) granted = (await requestPermission()) === "granted"
   if (!granted) return
-  sendNotification({ title: t("alert.update.title", { version }), body: t("alert.update.body") })
+  await invoke("show_update_toast", {
+    version,
+    title: t("alert.update.title", { version }),
+    install: t("alert.update.install"),
+    learnMore: t("alert.update.learnMore"),
+  })
   const { sound } = await loadAlertSettings()
   await invoke("play_alert_sound", { sound, preview: false })
 }
@@ -204,6 +210,13 @@ export function useAppUpdate(): UseAppUpdateReturn {
       inFlightRef.current.installing = false
     }
   }, [setStatus])
+
+  // "Update now" on the notification.
+  useEffect(() => {
+    if (!isTauri()) return
+    const unlisten = listen("update:install", () => void triggerInstall())
+    return () => void unlisten.then((stop) => stop()).catch(() => {})
+  }, [triggerInstall])
 
   return { updateStatus, triggerInstall, checkForUpdates, afterUpdate }
 }

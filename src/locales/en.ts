@@ -792,7 +792,8 @@ export const en = {
   "alert.spike.title": "{provider}: {folder} is using tokens fast",
   "alert.spike.body": "{tokens} tokens in a quarter hour, {times}× your usual. An agent stuck in a loop?",
   "alert.update.title": "OpenTokenUsage {version} is ready",
-  "alert.update.body": "Open the panel and choose Restart to update.",
+  "alert.update.install": "Update now",
+  "alert.update.learnMore": "Learn more",
   "alert.signIn.title": "{provider}: sign in again",
   "alert.signIn.body": "Its usage isn't updating until you sign in again.",
 

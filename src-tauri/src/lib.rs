@@ -22,6 +22,7 @@ mod taskbar_strip;
 mod tokscale;
 mod tray;
 mod tray_clock;
+mod update_toast;
 mod usage_archive;
 mod usage_export;
 mod usage_heatmap;
@@ -681,7 +682,8 @@ pub fn run() {
             usage_spikes::usage_spikes,
             settings_backup::export_settings,
             alert_sound::play_alert_sound,
-            alert_sound::save_custom_alert_sound
+            alert_sound::save_custom_alert_sound,
+            update_toast::show_update_toast
         ])
         .setup(move |app| {
             use tauri::Manager;
@@ -741,6 +743,7 @@ pub fn run() {
             local_http_api::start_server();
 
             tray::create(app.handle())?;
+            update_toast::remove_leftover(app.handle());
             window_style::watch_taskbar_theme(app.handle().clone());
 
             // Native auto-updater, restored to match upstream. Requires the

@@ -446,7 +446,7 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
   // Three cards: the strip and where it sits, the desktop widgets, and the look both share.
   return (
     <>
-      <SettingsSection title={t("settings.strip.title")} description={t("settings.strip.desc")}>
+      <SettingsSection newFeature="stripBars" title={t("settings.strip.title")} description={t("settings.strip.desc")}>
         <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
           <Checkbox checked={enabled} className="mt-0.5" onCheckedChange={(next) => setStripEnabled(next === true)} />
           <span>
@@ -473,6 +473,9 @@ export function TaskbarStripSection({ onMenubarIconStyleChange }: { onMenubarIco
             )}
             <StripMonitors value={style.monitors} onChange={(monitors) => update({ monitors })} />
             <StripPlacement position={style.position} offset={style.offset} onChange={update} />
+            <CheckRow checked={style.bars} onChange={(bars) => update({ bars })}>
+              {t("settings.strip.desktopBars")}
+            </CheckRow>
             <label className="flex items-start gap-2 text-[13px] select-none text-foreground">
               <Checkbox
                 checked={style.onlyWhileRunning}

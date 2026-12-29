@@ -30,7 +30,7 @@ winget install PowerUserZ.OpenTokenUsage
 
 Or [**download the latest release**](https://github.com/PowerUserZ/OpenTokenUsage/releases/latest) and run `OpenTokenUsage_<version>_x64-setup.exe`.
 
-Either way it installs for your Windows user only (`%LOCALAPPDATA%\OpenTokenUsage`), so neither the install nor updates ask for admin rights. The app checks for new versions every 15 minutes and updates itself when you click **Restart to update**. On first start it turns on the providers you're signed in to.
+Either way it installs for your Windows user only (`%LOCALAPPDATA%\OpenTokenUsage`), so neither the install nor updates ask for admin rights. The app checks for new versions every 15 minutes and updates itself when you click **Update now** in the notification or **Restart to update** in the panel. On first start it turns on the providers you're signed in to.
 
 > [!NOTE]
 > The installer isn't code-signed, so a setup downloaded in the browser gets a Microsoft Defender SmartScreen warning ("Windows protected your PC", unknown publisher): choose **More info** → **Run anyway** (newer Windows shows **Run anyway** right away). WinGet checks the installer against its manifest's hash and shows no warning, and neither do the in-app updates.
@@ -66,7 +66,7 @@ Either way it installs for your Windows user only (`%LOCALAPPDATA%\OpenTokenUsag
 
 - **One glance.** All your AI tools in one panel that opens in the corner of the screen, from the tray or a global shortcut. Pin it above other windows, have it open where you left it, or drag its left or right edge to make it wider.
 - **Next to the clock.** The tray shows the app icon, a percent, bars, or one number or logo ring per provider. Turn off **Show the app icon next to the clock** to keep the app icon in the hidden icons menu without changing the taskbar strip.
-- **Taskbar strip (experimental).** Provider logos with session and weekly usage right in the taskbar, in your own fonts, colors and order, on one monitor or all of them. A dot on a logo shows its agent working (green) or waiting for you (yellow).
+- **Taskbar strip (experimental).** Provider logos with session and weekly usage right in the taskbar, in your own fonts, colors and order, with bars under the numbers if you like, on one monitor or all of them. A dot on a logo shows its agent working (green) or waiting for you (yellow).
 - **[On the desktop too](#on-your-desktop).** Widgets you drag anywhere, and a rail on the screen's edge with today's spend and live tokens per minute.
 - **Spend.** Today, yesterday and the last 30 days across Claude, Codex and other CLIs' own logs, the models you used most, and, with your plan prices set, how many times its price each plan was worth.
 - **Live sessions.** The Claude Code and Codex sessions running on this PC, on their cards: working or waiting, the time left on Claude's prompt cache, and how full each context is.
