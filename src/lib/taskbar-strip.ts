@@ -331,7 +331,7 @@ export function makeTaskbarStripSvg(args: {
   plate?: { color: string; opacity: number }
   /** Desktop widgets: the items stacked in a column instead of side by side. */
   column?: boolean
-  /** Desktop widgets: a thin bar under each percent, filled as far as the number says. */
+  /** A thin bar under each percent, filled as far as the number says. */
   bars?: boolean
 }): { svg: string; width: number; height: number } {
   const { items, style, scale, measure = estimateTextWidth, plate, column = false, bars = false } = args
@@ -342,7 +342,7 @@ export function makeTaskbarStripSvg(args: {
   const logo = px(LOGO)
   const lineHeight = fontSize * 1.2 + (bars ? px(BAR) + px(BAR_GAP) : 0)
   const mostLines = Math.max(1, ...items.map((item) => item.lines.length))
-  // The taskbar's height; widgets grow when their bars need the room.
+  // The strip's height, or what the bars need: up to 46 at the largest font, in Windows 11's 48 px taskbar.
   const rowHeight = bars ? Math.max(px(HEIGHT), Math.ceil(mostLines * lineHeight) + px(4)) : px(HEIGHT)
   const parts: string[] = []
   const pad = plate ? px(PLATE_PAD) : 0

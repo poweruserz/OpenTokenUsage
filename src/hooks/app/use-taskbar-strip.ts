@@ -129,7 +129,7 @@ export function useTaskbarStrip(args: {
             rates: Object.fromEntries(Object.entries(rates).map(([id, rate]) => [id, formatTokenRate(rate, locale)])),
           })
         : []
-      const draw = (scale: number) => makeTaskbarStripSvg({ items, style, scale, measure: measureTextWithCanvas })
+      const draw = (scale: number) => makeTaskbarStripSvg({ items, style, scale, bars: style.bars, measure: measureTextWithCanvas })
       const previewScale = window.devicePixelRatio || 1
       const preview = items.length > 0 ? draw(previewScale) : null
       useTaskbarStripPreview.setState({ preview: preview && { ...preview, scale: previewScale, onLightTaskbar: taskbarIsLight } })

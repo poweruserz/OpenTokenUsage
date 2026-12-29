@@ -493,6 +493,17 @@ describe("makeTaskbarStripSvg", () => {
     expect(makeTaskbarStripSvg({ items: [{ ...item, lines }], style: style(), scale: 1 }).svg).not.toContain('height="2"')
   })
 
+  it("keeps the strip's bars off until chosen, and inside the 48 px taskbar at every font size", () => {
+    expect(normalizeTaskbarStripStyle({}).bars).toBe(false)
+    expect(normalizeTaskbarStripStyle({ bars: "yes" }).bars).toBe(false)
+    expect(normalizeTaskbarStripStyle({ bars: true }).bars).toBe(true)
+    const lines = [0.2, 0.7].map((fill) => ({ text: "50%", color: "white", fill }))
+    const height = (fontSize: number, scale = 1) =>
+      makeTaskbarStripSvg({ items: [{ ...item, lines }], style: style({ fontSize }), scale, bars: true }).height
+    expect(height(12)).toBe(40)
+    for (const scale of [1, 1.25, 1.5, 1.75, 2, 3]) expect(height(15, scale)).toBeLessThanOrEqual(48 * scale)
+  })
+
   // A text value comes from a plugin: markup in it must stay text, or the image fails to load.
   it("escapes line text", () => {
     const strip = makeTaskbarStripSvg({

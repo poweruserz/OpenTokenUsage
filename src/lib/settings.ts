@@ -938,6 +938,8 @@ export type TaskbarStripStyle = {
   /** The time to each limit's reset after its percent: "9% · 3h 45m". */
   showResetTime: boolean;
   showPercentSign: boolean;
+  /** A thin bar under each percent, as on the desktop widgets (which have their own switch). */
+  bars: boolean;
   monitors: TaskbarStripMonitors;
   /** The focused window's AI tool (`foreground.rs`) goes first. */
   followActive: boolean;
@@ -969,6 +971,7 @@ export const DEFAULT_TASKBAR_STRIP_STYLE: TaskbarStripStyle = {
   showLineLabels: false,
   showResetTime: false,
   showPercentSign: true,
+  bars: false,
   monitors: "primary",
   followActive: false,
   followDetail: true,
@@ -1042,6 +1045,7 @@ export function normalizeTaskbarStripStyle(value: unknown): TaskbarStripStyle {
     showLineLabels: raw.showLineLabels === true,
     showResetTime: raw.showResetTime === true,
     showPercentSign: typeof raw.showPercentSign === "boolean" ? raw.showPercentSign : d.showPercentSign,
+    bars: raw.bars === true,
     monitors: normalizeStripMonitors(raw.monitors),
     followActive: raw.followActive === true,
     followDetail: raw.followDetail !== false,
