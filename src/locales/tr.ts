@@ -794,7 +794,8 @@ export const messages: Messages = {
   "alert.spike.title": "{provider}: {folder} hızla token harcıyor",
   "alert.spike.body": "Bir çeyrek saatte {tokens} token, olağanın {times} katı. Bir ajan döngüye mi takıldı?",
   "alert.update.title": "OpenTokenUsage {version} hazır",
-  "alert.update.body": "Paneli açıp Güncelleştirmek için yeniden başlat butonuna basın.",
+  "alert.update.install": "Şimdi güncelleştir",
+  "alert.update.learnMore": "Daha fazla bilgi",
   "alert.signIn.title": "{provider}: yeniden giriş yapın",
   "alert.signIn.body": "Yeniden giriş yapana kadar kullanımı güncellenmez.",
 

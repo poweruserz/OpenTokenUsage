@@ -794,7 +794,8 @@ export const messages: Messages = {
   "alert.spike.title": "{provider}: {folder}에서 토큰을 빠르게 쓰고 있습니다",
   "alert.spike.body": "15분 동안 {tokens} 토큰, 평소의 {times}배입니다. 에이전트가 반복에 빠졌나요?",
   "alert.update.title": "OpenTokenUsage {version} 준비 완료",
-  "alert.update.body": "패널을 열고 다시 시작하여 업데이트를 선택하세요.",
+  "alert.update.install": "지금 업데이트",
+  "alert.update.learnMore": "자세한 정보",
   "alert.signIn.title": "{provider}: 다시 로그인하세요",
   "alert.signIn.body": "다시 로그인할 때까지 사용량이 업데이트되지 않습니다.",
 

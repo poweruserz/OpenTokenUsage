@@ -30,7 +30,7 @@ winget install PowerUserZ.OpenTokenUsage
 
 Or [**download the latest release**](https://github.com/PowerUserZ/OpenTokenUsage/releases/latest) and run `OpenTokenUsage_<version>_x64-setup.exe`.
 
-Either way it installs for your Windows user only (`%LOCALAPPDATA%\OpenTokenUsage`), so neither the install nor updates ask for admin rights. The app checks for new versions every 15 minutes and updates itself when you click **Restart to update**. On first start it turns on the providers you're signed in to.
+Either way it installs for your Windows user only (`%LOCALAPPDATA%\OpenTokenUsage`), so neither the install nor updates ask for admin rights. The app checks for new versions every 15 minutes and updates itself when you click **Update now** in the notification or **Restart to update** in the panel. On first start it turns on the providers you're signed in to.
 
 > [!NOTE]
 > The installer isn't code-signed, so a setup downloaded in the browser gets a Microsoft Defender SmartScreen warning ("Windows protected your PC", unknown publisher): choose **More info** → **Run anyway** (newer Windows shows **Run anyway** right away). WinGet checks the installer against its manifest's hash and shows no warning, and neither do the in-app updates.

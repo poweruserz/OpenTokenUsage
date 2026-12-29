@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach, afterAll } from "vitest"
 
 const {
   checkMock, relaunchMock, invokeMock, getVersionMock, loadRelaunchMock, saveRelaunchMock,
-  loadNotifiedMock, saveNotifiedMock, grantedMock, requestPermissionMock, sendNotificationMock,
+  loadNotifiedMock, saveNotifiedMock, grantedMock, requestPermissionMock, listenMock,
   loadAlertSettingsMock,
 } = vi.hoisted(() => ({
   loadAlertSettingsMock: vi.fn(),
@@ -17,14 +17,15 @@ const {
   saveNotifiedMock: vi.fn(),
   grantedMock: vi.fn(),
   requestPermissionMock: vi.fn(),
-  sendNotificationMock: vi.fn(),
+  listenMock: vi.fn(),
 }))
 
 vi.mock("@tauri-apps/plugin-notification", () => ({
   isPermissionGranted: grantedMock,
   requestPermission: requestPermissionMock,
-  sendNotification: sendNotificationMock,
 }))
+
+vi.mock("@tauri-apps/api/event", () => ({ listen: listenMock }))
 
 vi.mock("@tauri-apps/plugin-updater", () => ({
   check: checkMock,
@@ -58,6 +59,8 @@ declare global {
   var isTauri: boolean | undefined
 }
 
+const toasts = () => invokeMock.mock.calls.filter(([command]) => command === "show_update_toast")
+
 describe("useAppUpdate", () => {
   const originalIsTauri = globalThis.isTauri
 
@@ -72,7 +75,7 @@ describe("useAppUpdate", () => {
     saveNotifiedMock.mockReset().mockResolvedValue(undefined)
     grantedMock.mockReset().mockResolvedValue(true)
     requestPermissionMock.mockReset().mockResolvedValue("granted")
-    sendNotificationMock.mockReset()
+    listenMock.mockReset().mockResolvedValue(() => {})
     loadAlertSettingsMock.mockReset().mockResolvedValue({ levels: [80, 95], sound: "windows", customSoundName: null })
     // `@tauri-apps/api/core` considers `globalThis.isTauri` the runtime flag.
     globalThis.isTauri = true
@@ -292,8 +295,8 @@ describe("useAppUpdate", () => {
     checkMock.mockResolvedValue({ version: "1.2.3", download: downloadMock, install: vi.fn() })
 
     const first = renderHook(() => useAppUpdate())
-    await vi.waitFor(() => expect(sendNotificationMock).toHaveBeenCalledTimes(1))
-    expect(sendNotificationMock.mock.calls[0][0].title).toContain("1.2.3")
+    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
+    expect(toasts()[0][1]).toMatchObject({ version: "1.2.3", title: expect.stringContaining("1.2.3") })
     expect(saveNotifiedMock).toHaveBeenCalledWith("1.2.3")
     first.unmount()
 
@@ -302,7 +305,25 @@ describe("useAppUpdate", () => {
     renderHook(() => useAppUpdate())
     await vi.waitFor(() => expect(loadNotifiedMock).toHaveBeenCalledTimes(2))
     await act(() => Promise.resolve())
-    expect(sendNotificationMock).toHaveBeenCalledTimes(1)
+    expect(toasts()).toHaveLength(1)
+  })
+
+  it("installs when Update now is clicked on the notification", async () => {
+    const installMock = vi.fn().mockResolvedValue(undefined)
+    const downloadMock = vi.fn(async (onEvent: (event: any) => void) => {
+      onEvent({ event: "Finished", data: {} })
+    })
+    checkMock.mockResolvedValue({ version: "1.2.3", download: downloadMock, install: installMock })
+
+    const { unmount } = renderHook(() => useAppUpdate())
+    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
+    expect(installMock).not.toHaveBeenCalled()
+
+    const [event, clicked] = listenMock.mock.calls[0]
+    expect(event).toBe("update:install")
+    await act(async () => clicked())
+    await vi.waitFor(() => expect(installMock).toHaveBeenCalledTimes(1))
+    unmount()
   })
 
   it("counts a denied notification permission as notified", async () => {
@@ -317,7 +338,7 @@ describe("useAppUpdate", () => {
     await vi.waitFor(() => expect(requestPermissionMock).toHaveBeenCalled())
     await act(() => Promise.resolve())
     expect(saveNotifiedMock).toHaveBeenCalledWith("1.2.3")
-    expect(sendNotificationMock).not.toHaveBeenCalled()
+    expect(toasts()).toHaveLength(0)
     expect(invokeMock).not.toHaveBeenCalledWith("play_alert_sound", expect.anything())
   })
 
@@ -333,7 +354,7 @@ describe("useAppUpdate", () => {
     await vi.waitFor(() =>
       expect(invokeMock).toHaveBeenCalledWith("play_alert_sound", { sound: "chime", preview: false })
     )
-    expect(sendNotificationMock).toHaveBeenCalledTimes(1)
+    expect(toasts()).toHaveLength(1)
   })
 
   it("installs even when the relaunch mark can't be saved", async () => {

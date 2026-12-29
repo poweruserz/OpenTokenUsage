@@ -794,7 +794,8 @@ export const messages: Messages = {
   "alert.spike.title": "{provider} : {folder} consomme des tokens très vite",
   "alert.spike.body": "{tokens} tokens en un quart d'heure, {times}× l'habitude. Un agent bloqué dans une boucle ?",
   "alert.update.title": "OpenTokenUsage {version} est prêt",
-  "alert.update.body": "Ouvrez le panneau et choisissez Redémarrer pour mettre à jour.",
+  "alert.update.install": "Mettre à jour maintenant",
+  "alert.update.learnMore": "En savoir plus",
   "alert.signIn.title": "{provider} : reconnectez-vous",
   "alert.signIn.body": "Son utilisation ne sera plus mise à jour tant que vous ne vous reconnecterez pas.",
 
