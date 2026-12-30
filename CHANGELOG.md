@@ -6,7 +6,7 @@ Claude Code no longer asks you to sign in again every few days.
 
 ### Bug Fixes
 - **Claude Code asking for `/login`** ("OAuth access token has expired"): when Claude Code's sign-in had expired, usually while the PC was off, this app renewed it, with fewer permissions than Claude Code needs to renew it itself. 8 hours later Claude Code asked you to sign in. The app now only reads that sign-in and leaves renewing it to Claude Code
-- If Claude Code hasn't run for a while, the Claude card shows the last numbers and when they were read. It catches up at its next check after you use Claude Code
+- **If you use Claude mostly in the browser or on your phone**, the card stays up to date too: when Claude Code's sign-in has expired, the app has Claude Code renew it in the background, without spending any usage. This needs Claude Code 2.1.317 or later on this PC. Where it can't be done, for example for a sign-in inside WSL, the card shows the last numbers and when they were read
 - Extra Claude accounts are still renewed by the app, and now keep all their permissions
 
 **After this update** Claude Code may ask you to sign in one last time, if this app had renewed your current sign-in.
