@@ -1,5 +1,6 @@
 pub mod host_api;
 mod ccusage_cache;
+mod claude_code;
 pub mod claude_desktop;
 mod cursor_safe_storage;
 pub(crate) mod http_gate;

@@ -193,8 +193,9 @@ This file holds the project facts that are easy to get wrong.
   Claude's is only read (next point).
 - Claude Code's login (`~/.claude`, the user's own `CLAUDE_CONFIG_DIR`, a WSL home) is Claude Code's to renew: the
   plugin never renews or writes it (`ownsLogin`), only an extra account's in the app's `accounts` folder. Doing it
-  anyway made Claude Code ask for `/login` 8 hours later (up to 0.10.4). While it is expired the card shows the last
-  numbers with `staleSince`.
+  anyway made Claude Code ask for `/login` 8 hours later (up to 0.10.4). Once it has expired, the host has Claude Code
+  renew it (`claude_code.rs`: `claude auth status`, at most every 30 min, never ended half-way: that loses the login; not
+  for WSL). When that doesn't help, the card shows the last numbers with `staleSince`.
   SQLite on the share always answers "database is locked", so `sqlite::query_json` reads it through its
   `immutable=1` fallback (UNC URI `file:////wsl.localhost/...`), which doesn't see the WAL.
 
