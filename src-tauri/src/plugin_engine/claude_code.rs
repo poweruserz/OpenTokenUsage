@@ -3,7 +3,7 @@
 //! next ran it. `claude auth status` renews an expired login under Claude Code's own lock, saves it and leaves: no
 //! turn, no hook, no usage spent.
 
-use super::host_api::{captured_output_with_timeout, named_version, silent_command};
+use super::host_api::{captured_output_with_timeout, named_version, resolve_env_value, silent_command};
 use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -40,12 +40,11 @@ pub(crate) fn renew_login(time_left: Duration) -> bool {
     version.arg("--version").stdin(Stdio::null());
     let saves = captured_output_with_timeout(&mut version, VERSION_TIMEOUT)
         .is_ok_and(|output| saves_before_leaving(&String::from_utf8_lossy(&output.stdout)));
-    if !saves || !endpoint_answers() {
+    if !saves || !endpoint_answers(claude_code_proxy()) {
         return false;
     }
     *LAST_TRY.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
-    let mut status = silent_command(&program);
-    status.args(["auth", "status"]);
+    let mut status = auth_status(&program, resolve_env_value("CLAUDE_CONFIG_DIR"));
     match run_to_its_end(&mut status, RENEW_TIMEOUT) {
         Ok(renewed) => renewed,
         Err(err) => {
@@ -63,21 +62,46 @@ fn saves_before_leaving(version_output: &str) -> bool {
     named_version(version_output).is_some_and(|version| version >= SAVES_BEFORE_LEAVING)
 }
 
-/// Any answer will do, it is asked without a login.
-fn endpoint_answers() -> bool {
-    let mut client = reqwest::blocking::Client::builder().timeout(ANSWERS_WITHIN);
-    if let Some(proxy) = crate::config::resolved_proxy() {
-        client = client.proxy(proxy);
+/// The proxy Claude Code goes through: only these variables name one.
+fn claude_code_proxy() -> Option<String> {
+    ["HTTPS_PROXY", "HTTP_PROXY"]
+        .into_iter()
+        .find_map(|name| std::env::var(name).ok().filter(|url| !url.is_empty()))
+}
+
+/// Any answer will do, it is asked without a login. It has to take Claude Code's way out: a quick answer through this
+/// app's proxy (Settings → App) or Windows' says nothing about a connection that uses neither.
+fn endpoint_answers(proxy: Option<String>) -> bool {
+    let mut client = reqwest::blocking::Client::builder().timeout(ANSWERS_WITHIN).no_proxy();
+    if let Some(url) = proxy {
+        let Ok(proxy) = reqwest::Proxy::https(url) else {
+            return false;
+        };
+        client = client.proxy(proxy.no_proxy(reqwest::NoProxy::from_env()));
     }
     client.build().is_ok_and(|client| client.get(TOKEN_ENDPOINT).send().is_ok())
 }
 
-/// Waits for the command, but never ends it: Claude Code stopped in the middle of a renewal loses the login.
-fn run_to_its_end(command: &mut Command, timeout: Duration) -> std::io::Result<bool> {
-    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+/// `config_dir` is the folder the plugin reads the login from: a `CLAUDE_CONFIG_DIR` set in Windows since this app
+/// started isn't in the environment the command inherits, and it would renew another folder's login.
+fn auth_status(program: &str, config_dir: Option<String>) -> Command {
+    let mut command = silent_command(program);
+    command
+        .args(["auth", "status"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
     for name in OTHER_LOGINS {
         command.env_remove(name);
     }
+    if let Some(dir) = config_dir {
+        command.env("CLAUDE_CONFIG_DIR", dir);
+    }
+    command
+}
+
+/// Waits for the command, but never ends it: Claude Code stopped in the middle of a renewal loses the login.
+fn run_to_its_end(command: &mut Command, timeout: Duration) -> std::io::Result<bool> {
     let mut child = command.spawn()?;
     let start = Instant::now();
     while start.elapsed() < timeout {
@@ -170,18 +194,53 @@ mod tests {
         assert_eq!(find_in(&on_path(&[&app]), []), None);
     }
 
+    #[test]
+    fn the_endpoint_is_checked_on_claude_codes_way_out() {
+        use std::io::{BufRead, BufReader};
+        let proxy = std::net::TcpListener::bind("127.0.0.1:0").expect("proxy");
+        let url = format!("http://{}", proxy.local_addr().expect("address"));
+        // A proxy that hangs up: no answer, so Claude Code isn't asked.
+        let asked = std::thread::spawn(move || {
+            let (socket, _) = proxy.accept().expect("connection");
+            let mut line = String::new();
+            BufReader::new(socket).read_line(&mut line).expect("request");
+            line
+        });
+        assert!(!endpoint_answers(Some(url)));
+        assert!(asked.join().expect("proxy").starts_with("CONNECT platform.claude.com:443 "));
+        // One that can't be used isn't left out either: that would check another way.
+        assert!(!endpoint_answers(Some("http://".into())));
+    }
+
+    #[test]
+    fn is_asked_for_the_login_the_card_reads_and_no_other() {
+        let set = |config_dir: Option<&str>| {
+            let command = auth_status("claude", config_dir.map(str::to_string));
+            command
+                .get_envs()
+                .map(|(name, value)| (name.to_string_lossy().into_owned(), value.map(|v| v.to_string_lossy().into_owned())))
+                .collect::<std::collections::HashMap<_, _>>()
+        };
+        // Set in Windows since this app started, so the command wouldn't inherit it.
+        let env = set(Some(r"D:\claude-work"));
+        assert_eq!(env["CLAUDE_CONFIG_DIR"].as_deref(), Some(r"D:\claude-work"));
+        for name in OTHER_LOGINS {
+            assert_eq!(env[name], None, "{name} is taken out");
+        }
+        assert!(!set(None).contains_key("CLAUDE_CONFIG_DIR"));
+    }
+
     #[cfg(windows)]
     #[test]
-    fn runs_the_npm_shim_without_the_other_logins_and_never_ends_it() {
+    fn runs_the_npm_shim_and_never_ends_it() {
         let folder = Folder::new();
-        let shim = |text: &str| folder.with("npm", "claude.cmd", text).join("claude.cmd");
-        let mut command = silent_command(&shim("@if defined ANTHROPIC_API_KEY exit /b 1\r\n@if \"%1 %2\"==\"auth status\" exit /b 0\r\n@exit /b 2\r\n").to_string_lossy());
-        command.args(["auth", "status"]).env("ANTHROPIC_API_KEY", "key");
+        let shim = |text: &str| folder.with("npm", "claude.cmd", text).join("claude.cmd").to_string_lossy().into_owned();
+        let mut command = auth_status(&shim("@if \"%1 %2\"==\"auth status\" exit /b 0\r\n@exit /b 2\r\n"), None);
         assert!(run_to_its_end(&mut command, Duration::from_secs(20)).expect("run"));
 
         // Slower than the wait: the wait ends, the command goes on to its last line.
         let done = folder.0.join("done");
-        let mut slow = silent_command(&shim(&format!("@ping -n 3 127.0.0.1 >nul\r\n@echo x>\"{}\"\r\n", done.display())).to_string_lossy());
+        let mut slow = auth_status(&shim(&format!("@ping -n 3 127.0.0.1 >nul\r\n@echo x>\"{}\"\r\n", done.display())), None);
         assert!(!run_to_its_end(&mut slow, Duration::from_millis(200)).expect("run"));
         assert!(!done.exists());
         let start = Instant::now();

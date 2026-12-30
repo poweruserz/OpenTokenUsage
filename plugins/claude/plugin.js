@@ -491,7 +491,8 @@
     if (creds.source === "desktop" || ownsLogin(ctx) || !oauth.expiresAt || !needsRefresh(ctx, oauth, nowMs)) return false
     // It can't either once the sign-in itself has ended, about 30 days after it was made.
     if (oauth.refreshTokenExpiresAt <= nowMs) throw "Session expired. Run `claude` to log in again."
-    const claudeCode = ctx.host.claudeCode
+    // The host asks it only while Anthropic's own server answers quickly, which says nothing about a custom one.
+    const claudeCode = getOauthConfig(ctx).baseApiUrl === PROD_BASE_API_URL && ctx.host.claudeCode
     return !(claudeCode && claudeCode.renewLogin() && adoptStoredLogin(ctx, creds))
   }
 

@@ -1530,6 +1530,15 @@ describe("claude plugin", () => {
           expect(ctx.host.http.request).not.toHaveBeenCalled()
         })
 
+        it("not with an OAuth server of the user's own: the host only checks that Anthropic's answers quickly", async () => {
+          const ctx = await afterANight()
+          const ask = withClaudeCode(ctx, () => true)
+          ctx.host.env.get.mockImplementation((name) =>
+            name === "CLAUDE_CODE_CUSTOM_OAUTH_URL" ? "https://claude.fedstart.com" : null)
+          expect((await probe(ctx)).staleSince).toBeDefined()
+          expect(ask).not.toHaveBeenCalled()
+        })
+
         it("not while the login is good, nor once the sign-in itself has ended", async () => {
           const ctx = await afterANight()
           const ask = withClaudeCode(ctx, () => true)
