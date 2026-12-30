@@ -1502,6 +1502,58 @@ describe("claude plugin", () => {
         expect(usageTokens(ctx)).toEqual(["Bearer renewed"])
       })
 
+      describe("asked to renew it (host: claude_code.rs)", () => {
+        const withClaudeCode = (ctx, renewLogin) => (ctx.host.claudeCode = { renewLogin: vi.fn(renewLogin) }).renewLogin
+
+        it("Claude Code does, and the card reads live numbers with it", async () => {
+          const ctx = await afterANight()
+          const ask = withClaudeCode(ctx, () => {
+            ctx.host.fs.writeText(CREDS, login("renewed", "r2", 8 * HOUR))
+            return true
+          })
+          const live = await probe(ctx)
+          expect(ask).toHaveBeenCalledTimes(1)
+          expect(live.staleSince).toBeUndefined()
+          expect(usageTokens(ctx)).toEqual(["Bearer renewed"])
+          expect(renewals(ctx)).toHaveLength(0)
+        })
+
+        it.each([
+          ["it isn't there, or was asked a moment ago", false],
+          ["it couldn't", true],
+        ])("the last numbers stay when %s", async (_, answer) => {
+          const ctx = await afterANight()
+          withClaudeCode(ctx, () => answer)
+          const waiting = await probe(ctx)
+          expect(used(waiting, "Weekly")).toBe(40)
+          expect(waiting.staleSince).toBeDefined()
+          expect(ctx.host.http.request).not.toHaveBeenCalled()
+        })
+
+        it("not with an OAuth server of the user's own: the host only checks that Anthropic's answers quickly", async () => {
+          const ctx = await afterANight()
+          const ask = withClaudeCode(ctx, () => true)
+          ctx.host.env.get.mockImplementation((name) =>
+            name === "CLAUDE_CODE_CUSTOM_OAUTH_URL" ? "https://claude.fedstart.com" : null)
+          expect((await probe(ctx)).staleSince).toBeDefined()
+          expect(ask).not.toHaveBeenCalled()
+        })
+
+        it("not while the login is good, nor once the sign-in itself has ended", async () => {
+          const ctx = await afterANight()
+          const ask = withClaudeCode(ctx, () => true)
+          ctx.host.fs.writeText(CREDS, login("good", "r2", HOUR))
+          expect((await probe(ctx)).staleSince).toBeUndefined()
+
+          ageLastRead(ctx)
+          const ended = JSON.parse(login("old", "r1", -HOUR))
+          ended.claudeAiOauth.refreshTokenExpiresAt = Date.now() - 1000
+          ctx.host.fs.writeText(CREDS, JSON.stringify(ended))
+          await expect(probe(ctx)).rejects.toThrow("Session expired")
+          expect(ask).not.toHaveBeenCalled()
+        })
+      })
+
       it("shows Claude Code's last status line post when it is newer than the last answer", async () => {
         const ctx = await afterANight()
         const { at } = JSON.parse(ctx.host.fs.readText(DIR + "/last-usage.json"))
@@ -1597,6 +1649,7 @@ describe("claude plugin", () => {
 
       it("asks for no permissions of its own, and stores the ones the server says it has", async () => {
         const ctx = setup(granted({ scope: "user:inference user:profile" }))
+        ctx.host.claudeCode = { renewLogin: vi.fn(() => true) }
         expect(used(await probe(ctx), "Weekly")).toBe(40)
         expect(JSON.parse(renewals(ctx)[0][0].bodyText)).toEqual({
           grant_type: "refresh_token", refresh_token: "r1", client_id: "9d1c250a-e61b-44d9-88ed-5944d1962f5e",
@@ -1607,6 +1660,7 @@ describe("claude plugin", () => {
           accessToken: "new", refreshToken: "r2", scopes: ["user:inference", "user:profile"],
         })
         expect(saved.mcpOAuth).toEqual({ github: { accessToken: "mcp" } })
+        expect(ctx.host.claudeCode.renewLogin).not.toHaveBeenCalled()
       })
 
       it("keeps the stored permissions when the server names none", async () => {
