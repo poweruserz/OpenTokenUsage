@@ -2656,7 +2656,7 @@ describe("claude plugin", () => {
     // A snapshot counts only once the probe has seen the current login (account-seen.json).
     const postStatusLine = (ctx, ageMs, windows = LIVE) => {
       const seen = JSON.parse(ctx.host.fs.readText(DIR + "/account-seen.json"))
-      ctx.host.fs.writeText(DIR + "/account-seen.json", JSON.stringify({ ...seen, since: Date.now() - 10 * 60_000 }))
+      ctx.host.fs.writeText(DIR + "/account-seen.json", JSON.stringify({ ...seen, since: Date.now() - 60 * 60_000 }))
       ctx.host.fs.writeText(DIR + "/statusline.json", JSON.stringify({ capturedAt: Date.now() - ageMs, ...windows }))
     }
     const ageLastAnswer = (ctx, ms) => {
@@ -2689,9 +2689,29 @@ describe("claude plugin", () => {
       expect(await probe(ctx)).toEqual({ session: 17, weekly: 19, fable: 40 })
     })
 
-    it("ignores one older than 5 minutes, or the last answer of another account", async () => {
+    it("keeps it, with its time, for 30 minutes after Claude Code goes quiet", async () => {
       const ctx = await setup()
-      postStatusLine(ctx, 5 * 60_000)
+      ageLastAnswer(ctx, 25 * 60_000)
+      postStatusLine(ctx, 20 * 60_000)
+      const { capturedAt } = JSON.parse(ctx.host.fs.readText(DIR + "/statusline.json"))
+      expect(await probe(ctx)).toEqual({ session: 17, weekly: 19, fable: 40 })
+      expect((await loadPlugin()).probe(ctx).staleSince).toBe(capturedAt)
+      expect(usageRequestCount(ctx)).toBe(1)
+    })
+
+    it("shows an answer read after its last post over it", async () => {
+      const ctx = await setup()
+      ageLastAnswer(ctx, 12 * 60_000)
+      postStatusLine(ctx, 20 * 60_000)
+      const { at } = JSON.parse(ctx.host.fs.readText(DIR + "/last-usage.json"))
+      expect(await probe(ctx)).toEqual({ session: 5, weekly: 10, fable: 40 })
+      expect((await loadPlugin()).probe(ctx).staleSince).toBe(at)
+      expect(usageRequestCount(ctx)).toBe(1)
+    })
+
+    it("ignores one older than 30 minutes, or the last answer of another account", async () => {
+      const ctx = await setup()
+      postStatusLine(ctx, 30 * 60_000)
       ageLastRead(ctx)
       expect((await probe(ctx)).session).toBe(5)
       expect(usageRequestCount(ctx)).toBe(2)
@@ -2776,21 +2796,39 @@ describe("claude plugin", () => {
       expect(usageRequestCount(ctx)).toBe(3)
     })
 
-    it("reads when the clock went back, or when a status line posted since is newer than the answer", async () => {
+    it("shows it quietly while a 429 is waited out, then says so once it is 90 minutes old", async () => {
+      const ctx = setup()
+      ;(await loadPlugin()).probe(ctx)
+      ctx.host.http.request.mockImplementation(() => ({ status: 429, bodyText: "", headers: { "retry-after": "3600" } }))
+      ageLastRead(ctx, 70 * 60 * 1000)
+      const readAt = JSON.parse(ctx.host.fs.readText("/tmp/openusage-test/plugin/last-usage.json")).at
+      ctx.host.fs.writeText("/tmp/openusage-test/plugin/reset-grants.json", JSON.stringify({ account: "acc-1", checkedAt: 1, answeredAt: 1, block: null }))
+      const held = (await loadPlugin()).probe(ctx)
+      expect(held.staleSince).toBe(readAt)
+      expect(used(held, "Weekly")).toBe(12)
+      // The reset-grants check isn't noted as tried: it is due as soon as the wait is over.
+      expect(JSON.parse(ctx.host.fs.readText("/tmp/openusage-test/plugin/reset-grants.json")).checkedAt).toBe(1)
+
+      ageLastRead(ctx, 20 * 60 * 1000)
+      const plugin = await loadPlugin()
+      expect(() => plugin.probe(ctx)).toThrow("Rate limited by Anthropic")
+    })
+
+    it("reads when the clock went back, or takes a status line posted since over the answer", async () => {
       const ctx = setup()
       ;(await loadPlugin()).probe(ctx)
       ageLastRead(ctx, -60 * 1000)
       expect((await loadPlugin()).probe(ctx).staleSince).toBeUndefined()
       expect(usageRequestCount(ctx)).toBe(2)
 
-      // Posted after that read and gone stale since (older than 5 minutes): not a live snapshot,
-      // but newer than the kept answer.
+      // Posted after that read and gone quiet since: newer than the kept answer, so no read is needed.
       ageLastRead(ctx, 8 * 60 * 1000)
       ctx.host.fs.writeText("/tmp/openusage-test/plugin/statusline.json", JSON.stringify({
         capturedAt: Date.now() - 6 * 60 * 1000, fiveHour: { usedPercent: 50, resetsAtMs: Date.now() + 3600_000 },
       }))
-      ;(await loadPlugin()).probe(ctx)
-      expect(usageRequestCount(ctx)).toBe(3)
+      ctx.host.fs.writeText("/tmp/openusage-test/plugin/account-seen.json", JSON.stringify({ account: "acc-1", since: 0 }))
+      expect(used((await loadPlugin()).probe(ctx), "Session")).toBe(50)
+      expect(usageRequestCount(ctx)).toBe(2)
     })
   })
 

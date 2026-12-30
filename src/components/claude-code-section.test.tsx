@@ -34,7 +34,7 @@ describe("ClaudeCodeSection", () => {
     await userEvent.click(checkbox)
     expect(invoke).toHaveBeenCalledWith("set_claude_statusline", { enabled: true })
     expect(checkbox).toBeChecked()
-    expect(screen.getByText(/Adds a status-line command/)).toBeInTheDocument()
+    expect(screen.getByText(/Adds a command to Claude's settings.json/)).toBeInTheDocument()
   })
 
   it("leaves a status line of the user's alone and says why", async () => {

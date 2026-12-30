@@ -702,7 +702,8 @@
   // The answer is kept per account; without `.claude.json`'s account id, per token pair (a new pair
   // asks again). Unable to tell logins apart, it could show another login's grants: skipped then.
   // `appAccount`: the Claude app's login is in use; `.claude.json` may then name another account.
-  function resolveResetGrants(ctx, accessToken, fingerprint, atLimit, appAccount) {
+  // `held`: a 429 is being waited out, so only the kept answer counts and no try is noted.
+  function resolveResetGrants(ctx, accessToken, fingerprint, atLimit, appAccount, held) {
     const path = resetGrantsPath(ctx)
     let account
     let claudeJson
@@ -724,6 +725,7 @@
     } catch (e) {
       ctx.host.log.warn("reset grants cache read failed: " + String(e))
     }
+    if (held) return cached ? cached.block : null
     const nowMs = Date.now()
     const eligible = !!(cached && cached.block && cached.block.eligible === true)
     // Claude Code asks for grants itself when it starts and notes in `.claude.json` whether the
@@ -760,14 +762,17 @@
   }
 
   // Claude Code's status line, posted by the app's bridge (src-tauri/src/claude_statusline.rs),
-  // carries the 5-hour and weekly windows from Claude Code's own API answers. While it is fresh
-  // the usage endpoint (about 30 reads an hour per account, shared with Claude Code) is read at
-  // most every 30 minutes, for the rows the status line lacks (model limits, extra usage).
+  // carries the 5-hour and weekly windows from Claude Code's own API answers. For 30 minutes after a
+  // post the usage endpoint (about 30 reads an hour per account, shared with Claude Code) is read at
+  // most every 30 minutes, for the rows the status line lacks (model limits, extra usage). Past
+  // 5 minutes the card says how old the numbers are.
   const STATUS_LINE_FRESH_MS = 5 * 60 * 1000
   const LIVE_API_INTERVAL_MS = 30 * 60 * 1000
   // Fewest minutes between two reads of the endpoint, whatever asks (an app restart or update, the
   // panel opening, a manual refresh): Anthropic answers a read over its budget with a 1-hour wait.
   const MIN_READ_GAP_MS = 10 * 60 * 1000
+  // An answer younger than this stands in for a 429's message: one 1-hour wait passes without it.
+  const QUIET_429_MS = 90 * 60 * 1000
 
   function liveWindow(w) {
     return w && typeof w.usedPercent === "number" && typeof w.resetsAtMs === "number" ? w : null
@@ -805,10 +810,10 @@
       const saved = ctx.util.tryParseJson(ctx.host.fs.readText(path))
       if (!saved || typeof saved.capturedAt !== "number" || saved.capturedAt < since) return null
       const age = nowMs - saved.capturedAt
-      if (age < -60 * 1000 || age >= STATUS_LINE_FRESH_MS) return null
+      if (age < -60 * 1000 || age >= LIVE_API_INTERVAL_MS) return null
       const fiveHour = liveWindow(saved.fiveHour)
       const sevenDay = liveWindow(saved.sevenDay)
-      return fiveHour || sevenDay ? { fiveHour: fiveHour, sevenDay: sevenDay } : null
+      return fiveHour || sevenDay ? { fiveHour: fiveHour, sevenDay: sevenDay, at: saved.capturedAt } : null
     } catch (e) {
       ctx.host.log.warn("status line snapshot read failed: " + String(e))
       return null
@@ -1346,6 +1351,7 @@
     let lines = []
     let usageFetched = false
     let staleSince = null
+    let held = false
     if (canFetchLiveUsage) {
       const account = usageAccount(ctx, creds)
       // Claude Code's status line carries no account, and with the app's login in use it may be
@@ -1358,9 +1364,16 @@
       // newer than it (going back to the answer would undo what the card showed).
       const lineAt = fromApp ? 0 : statusLineCapturedAt(ctx)
       const keep = !live && lastAge >= 0 && lastAge < MIN_READ_GAP_MS && lineAt <= last.at
-      if (live && last && lastAge < LIVE_API_INTERVAL_MS) {
+      const fromLine = () => {
+        const base = last ? last.data : {}
+        if (nowMs - live.at < STATUS_LINE_FRESH_MS) return withLiveLimits(base, live, nowMs)
+        // Claude Code has gone quiet: the newer of its last post and the last answer, with its time.
+        staleSince = last ? Math.max(live.at, last.at) : live.at
+        return withResetsPassed(staleSince === live.at ? withLiveLimits(base, live, nowMs) : base, nowMs)
+      }
+      if (live && last && lastAge >= 0 && lastAge < LIVE_API_INTERVAL_MS) {
         ctx.host.log.info("usage from Claude Code's status line")
-        data = withLiveLimits(last.data, live, nowMs)
+        data = fromLine()
       } else if (keep) {
         ctx.host.log.info("usage from the answer read " + Math.round(lastAge / 1000) + "s ago")
         data = withResetsPassed(last.data, nowMs)
@@ -1414,14 +1427,22 @@
         }
 
         if (resp.status === 429) {
-          // Throw so the app keeps showing the last good bars under this message. The host holds
-          // further requests to this URL until Retry-After passes (synthetic 429, no network).
+          // The host holds further requests to this URL until Retry-After passes (synthetic 429, no
+          // network). With nothing recent to show, throw: the app keeps the last good bars under
+          // this message.
           const message = rateLimitedMessage(parseRetryAfterSeconds(resp.headers))
           ctx.host.log.warn("usage rate limited (429): " + message)
-          if (!live) throw message
-          // Without an earlier answer the status line still gives the 5-hour and weekly rows.
-          ctx.host.log.info("showing Claude Code's status line while rate limited")
-          data = withLiveLimits(last ? last.data : {}, live, nowMs)
+          held = true
+          if (live) {
+            // Without an earlier answer the status line still gives the 5-hour and weekly rows.
+            ctx.host.log.info("showing Claude Code's status line while rate limited")
+            data = fromLine()
+          } else if (lastAge >= 0 && lastAge < QUIET_429_MS) {
+            data = withResetsPassed(last.data, nowMs)
+            staleSince = last.at
+          } else {
+            throw message
+          }
         } else {
           if (resp.status < 200 || resp.status >= 300) {
             ctx.host.log.error("usage returned error: status=" + resp.status)
@@ -1513,7 +1534,7 @@
       const atLimit =
         Object.values(data).some((w) => w && typeof w.utilization === "number" && w.utilization >= 100) ||
         (Array.isArray(data.limits) && data.limits.some((l) => l && (parseNumber(l.percent) ?? 0) >= 100))
-      pushResetGrantsLine(lines, ctx, resolveResetGrants(ctx, creds.oauth.accessToken, fingerprint, atLimit, creds.source === "desktop" ? creds.account : null))
+      pushResetGrantsLine(lines, ctx, resolveResetGrants(ctx, creds.oauth.accessToken, fingerprint, atLimit, creds.source === "desktop" ? creds.account : null, held))
     }
 
     const usageResult = queryTokenUsage(ctx, homePath)

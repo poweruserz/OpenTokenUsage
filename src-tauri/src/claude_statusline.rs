@@ -228,7 +228,7 @@ impl<'de> Deserialize<'de> for Entries {
 pub enum BridgeState {
     Off,
     On,
-    /// The user has a status line of their own: the bridge never replaces it.
+    /// The user has a status line of their own that the bridge can't be added to.
     Other,
     /// settings.json exists but isn't a JSON object: it's never rewritten.
     Unreadable,
@@ -263,17 +263,73 @@ fn read_entries(path: &Path) -> Result<(Entries, &'static str), BridgeState> {
         .map_err(|_| BridgeState::Unreadable)
 }
 
-fn state_of(entries: &Entries) -> BridgeState {
+/// The command that posts to the app and then runs the user's own status line on the same input, in a
+/// subshell so nothing in it can touch the rest. Bash only: PowerShell has no way to hand a script
+/// stdin again. The post runs in the background, so a closed app never holds the status line up.
+fn with_own(own: &str) -> String {
+    format!(
+        "otu=$(cat); printf %s \"$otu\" | {COMMAND} >/dev/null 2>&1 & printf %s \"$otu\" | (\n{own}\n)"
+    )
+}
+
+/// The user's own command inside one `with_own` made.
+fn own_in(command: &str) -> Option<String> {
+    let whole = with_own("\0");
+    let (start, end) = whole.split_once('\0')?;
+    Some(command.strip_prefix(start)?.strip_suffix(end)?.to_string())
+}
+
+fn command_of(value: &RawValue) -> Option<String> {
+    serde_json::from_str::<serde_json::Value>(value.get())
+        .ok()?
+        .get("command")?
+        .as_str()
+        .map(str::to_string)
+}
+
+#[derive(Deserialize)]
+struct CommandEntry<'a> {
+    #[serde(borrow)]
+    command: &'a RawValue,
+}
+
+/// The statusLine object with another command, the rest of its text as written.
+fn with_command(value: &RawValue, command: &str) -> Option<Box<RawValue>> {
+    let text = value.get();
+    let old = serde_json::from_str::<CommandEntry>(text)
+        .ok()?
+        .command
+        .get();
+    let at = old.as_ptr() as usize - text.as_ptr() as usize;
+    let new = serde_json::to_string(command).ok()?;
+    RawValue::from_string(format!("{}{new}{}", &text[..at], &text[at + old.len()..])).ok()
+}
+
+/// Claude Code runs the status line through Git Bash when it's installed, else through PowerShell.
+fn has_git_bash() -> bool {
+    let set = crate::plugin_engine::host_api::resolve_env_value("CLAUDE_CODE_GIT_BASH_PATH");
+    let installed = std::env::var_os("ProgramFiles").map(|dir| PathBuf::from(dir).join("Git"));
+    let on_path = std::env::var_os("PATH")
+        .map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|dir| dir.is_absolute() && dir.join("git.exe").is_file())
+        .filter_map(|dir| dir.parent().map(Path::to_path_buf));
+    set.is_some_and(|bash| Path::new(&bash).is_file())
+        || installed
+            .into_iter()
+            .chain(on_path)
+            .any(|git| git.join("bin").join("bash.exe").is_file())
+}
+
+fn state_of(entries: &Entries, bash: bool) -> BridgeState {
     let Some((_, value)) = entries.0.iter().find(|(key, _)| key == STATUS_LINE_KEY) else {
         return BridgeState::Off;
     };
-    let command = serde_json::from_str::<serde_json::Value>(value.get())
-        .ok()
-        .and_then(|v| v.get("command")?.as_str().map(str::to_string));
-    if command.as_deref() == Some(COMMAND) {
-        BridgeState::On
-    } else {
-        BridgeState::Other
+    match command_of(value) {
+        Some(command) if command == COMMAND || own_in(&command).is_some() => BridgeState::On,
+        Some(_) if bash => BridgeState::Off,
+        _ => BridgeState::Other,
     }
 }
 
@@ -301,25 +357,41 @@ fn bridge_value(newline: &str) -> Box<RawValue> {
     RawValue::from_string(text).expect("bridge value is valid JSON")
 }
 
-fn state_at(path: &Path) -> BridgeState {
+fn state_at(path: &Path, bash: bool) -> BridgeState {
     match read_entries(path) {
-        Ok((entries, _)) => state_of(&entries),
+        Ok((entries, _)) => state_of(&entries, bash),
         Err(state) => state,
     }
 }
 
 /// Switches the bridge in `path`. Returns the state afterwards, or the state that kept it from
-/// changing (`Other`, `Unreadable`) as the error.
-fn set_at(path: &Path, enabled: bool) -> Result<BridgeState, BridgeState> {
+/// changing (`Other`, `Unreadable`) as the error. A status line of the user's own runs on beside the
+/// bridge and comes back as it was.
+fn set_at(path: &Path, enabled: bool, bash: bool) -> Result<BridgeState, BridgeState> {
     let (mut entries, newline) = read_entries(path)?;
-    match (state_of(&entries), enabled) {
+    let state = state_of(&entries, bash);
+    let line = entries.0.iter_mut().find(|(key, _)| key == STATUS_LINE_KEY);
+    match (state, enabled) {
         (BridgeState::Other, true) => return Err(BridgeState::Other),
         (BridgeState::On, true) => return Ok(BridgeState::On),
-        (BridgeState::Off | BridgeState::Other, false) => return Ok(state_of(&entries)),
-        (BridgeState::Off, true) => entries
-            .0
-            .push((STATUS_LINE_KEY.to_string(), bridge_value(newline))),
-        (BridgeState::On, false) => entries.0.retain(|(key, _)| key != STATUS_LINE_KEY),
+        (BridgeState::Off | BridgeState::Other, false) => return Ok(state),
+        (BridgeState::Off, true) => match line {
+            Some((_, value)) => {
+                let own = command_of(value).ok_or(BridgeState::Other)?;
+                *value = with_command(value, &with_own(&own)).ok_or(BridgeState::Other)?;
+            }
+            None => entries
+                .0
+                .push((STATUS_LINE_KEY.to_string(), bridge_value(newline))),
+        },
+        (BridgeState::On, false) => {
+            match line.and_then(|(_, value)| Some((own_in(&command_of(value)?)?, value))) {
+                Some((own, value)) => {
+                    *value = with_command(value, &own).ok_or(BridgeState::Other)?;
+                }
+                None => entries.0.retain(|(key, _)| key != STATUS_LINE_KEY),
+            }
+        }
         (BridgeState::Unreadable, _) => return Err(BridgeState::Unreadable),
     }
     write_atomic(path, &render(&entries, newline)).map_err(|e| {
@@ -387,13 +459,15 @@ pub fn set_claude_log_retention(days: u64) -> Result<u64, String> {
 
 #[tauri::command]
 pub fn claude_statusline_state() -> BridgeState {
-    settings_path().map_or(BridgeState::Unreadable, |path| state_at(&path))
+    settings_path().map_or(BridgeState::Unreadable, |path| {
+        state_at(&path, has_git_bash())
+    })
 }
 
 #[tauri::command]
 pub fn set_claude_statusline(enabled: bool) -> Result<BridgeState, BridgeState> {
     let path = settings_path().ok_or(BridgeState::Unreadable)?;
-    set_at(&path, enabled)
+    set_at(&path, enabled, has_git_bash())
 }
 
 #[cfg(test)]
@@ -532,8 +606,8 @@ mod tests {
         let original = "{\r\n  \"model\": \"opus\",\r\n  \"env\": {\r\n    \"B\": \"2\",\r\n    \"A\": \"1\"\r\n  }\r\n}\r\n";
         std::fs::write(&path, original).unwrap();
 
-        assert_eq!(state_at(&path), BridgeState::Off);
-        assert_eq!(set_at(&path, true), Ok(BridgeState::On));
+        assert_eq!(state_at(&path, true), BridgeState::Off);
+        assert_eq!(set_at(&path, true, true), Ok(BridgeState::On));
         let on = std::fs::read_to_string(&path).unwrap();
         assert!(
             on.starts_with("{\r\n  \"model\": \"opus\",\r\n  \"env\": {\r\n    \"B\": \"2\""),
@@ -542,22 +616,51 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&on).unwrap();
         assert_eq!(parsed["statusLine"]["type"], "command");
         assert_eq!(parsed["statusLine"]["command"], COMMAND);
-        assert_eq!(state_at(&path), BridgeState::On);
-        assert_eq!(set_at(&path, true), Ok(BridgeState::On));
+        assert_eq!(state_at(&path, true), BridgeState::On);
+        assert_eq!(set_at(&path, true, true), Ok(BridgeState::On));
 
-        assert_eq!(set_at(&path, false), Ok(BridgeState::Off));
+        assert_eq!(set_at(&path, false, true), Ok(BridgeState::Off));
         assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
     }
 
     #[test]
-    fn never_replaces_or_removes_a_status_line_of_the_users() {
+    fn runs_beside_a_status_line_of_the_users_and_gives_it_back() {
+        let dir = temp_dir("own");
+        let path = dir.join("settings.json");
+        let mine = "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"in=$(cat); echo \\\"é $in\\\"\",\n    \"padding\": 2\n  },\n  \"model\": \"opus\"\n}\n";
+        std::fs::write(&path, mine).unwrap();
+        assert_eq!(state_at(&path, true), BridgeState::Off);
+        assert_eq!(set_at(&path, true, true), Ok(BridgeState::On));
+
+        let on = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            on.contains("\n    \"padding\": 2\n  },\n  \"model\": \"opus\""),
+            "{on}"
+        );
+        let parsed: serde_json::Value = serde_json::from_str(&on).unwrap();
+        let command = parsed["statusLine"]["command"].as_str().unwrap();
+        assert!(command.contains(COMMAND), "{command}");
+        assert_eq!(
+            own_in(command).as_deref(),
+            Some("in=$(cat); echo \"é $in\"")
+        );
+        // Switched on already, and still removable once Git is gone.
+        assert_eq!(set_at(&path, true, true), Ok(BridgeState::On));
+        assert_eq!(state_at(&path, false), BridgeState::On);
+
+        assert_eq!(set_at(&path, false, false), Ok(BridgeState::Off));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), mine);
+    }
+
+    #[test]
+    fn leaves_a_status_line_of_the_users_alone_without_git_bash() {
         let dir = temp_dir("other");
         let path = dir.join("settings.json");
         let mine = "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"my-line\"\n  }\n}\n";
         std::fs::write(&path, mine).unwrap();
-        assert_eq!(state_at(&path), BridgeState::Other);
-        assert_eq!(set_at(&path, true), Err(BridgeState::Other));
-        assert_eq!(set_at(&path, false), Ok(BridgeState::Other));
+        assert_eq!(state_at(&path, false), BridgeState::Other);
+        assert_eq!(set_at(&path, true, false), Err(BridgeState::Other));
+        assert_eq!(set_at(&path, false, false), Ok(BridgeState::Other));
         assert_eq!(std::fs::read_to_string(&path).unwrap(), mine);
     }
 
@@ -565,14 +668,14 @@ mod tests {
     fn creates_a_missing_file_and_leaves_a_broken_one_alone() {
         let dir = temp_dir("missing");
         let path = dir.join("settings.json");
-        assert_eq!(state_at(&path), BridgeState::Off);
-        assert_eq!(set_at(&path, true), Ok(BridgeState::On));
-        assert_eq!(state_at(&path), BridgeState::On);
+        assert_eq!(state_at(&path, true), BridgeState::Off);
+        assert_eq!(set_at(&path, true, true), Ok(BridgeState::On));
+        assert_eq!(state_at(&path, true), BridgeState::On);
 
         let broken = "{ \"model\": \"opus\", // comment\n}";
         std::fs::write(&path, broken).unwrap();
-        assert_eq!(state_at(&path), BridgeState::Unreadable);
-        assert_eq!(set_at(&path, true), Err(BridgeState::Unreadable));
+        assert_eq!(state_at(&path, true), BridgeState::Unreadable);
+        assert_eq!(set_at(&path, true, true), Err(BridgeState::Unreadable));
         assert_eq!(std::fs::read_to_string(&path).unwrap(), broken);
     }
 }
