@@ -484,6 +484,17 @@
     return oauth.accessToken
   }
 
+  // An expired login of Claude Code's that Claude Code hasn't renewed, not even when asked to (host:
+  // claude_code.rs). It does when it next runs.
+  function waitsForClaudeCode(ctx, creds, nowMs) {
+    const oauth = creds.oauth
+    if (creds.source === "desktop" || ownsLogin(ctx) || !oauth.expiresAt || !needsRefresh(ctx, oauth, nowMs)) return false
+    // It can't either once the sign-in itself has ended, about 30 days after it was made.
+    if (oauth.refreshTokenExpiresAt <= nowMs) throw "Session expired. Run `claude` to log in again."
+    const claudeCode = ctx.host.claudeCode
+    return !(claudeCode && claudeCode.renewLogin() && adoptStoredLogin(ctx, creds))
+  }
+
   function refreshToken(ctx, creds) {
     if (creds.source === "desktop") return adoptDesktopLogin(ctx, creds)
     const adopted = adoptStoredLogin(ctx, creds)
@@ -1356,10 +1367,8 @@
         ctx.host.log.info("usage from the answer read " + Math.round(lastAge / 1000) + "s ago")
         data = withResetsPassed(last.data, nowMs)
         staleSince = last.at
-      } else if (!fromApp && !ownsLogin(ctx) && creds.oauth.expiresAt && needsRefresh(ctx, creds.oauth, nowMs)) {
-        // Claude Code renews this login when it next runs: the last numbers, with their time, until then.
-        // Unless it can't either: the sign-in itself has ended (about 30 days after it was made).
-        if (creds.oauth.refreshTokenExpiresAt <= nowMs) throw "Session expired. Run `claude` to log in again."
+      } else if (waitsForClaudeCode(ctx, creds, nowMs)) {
+        // The last numbers, with their time, until then.
         ctx.host.log.info("login expired; waiting for Claude Code to renew it")
         held = true
         if (snapshot) {
@@ -1371,6 +1380,7 @@
           throw "Token expired. Run `claude` to log in again."
         }
       } else {
+        accessToken = creds.oauth.accessToken // Claude Code may just have renewed it
         // Proactively refresh if token is expired or about to expire
         if (needsRefresh(ctx, creds.oauth, nowMs)) {
           ctx.host.log.info("token needs refresh (expired or expiring soon)")

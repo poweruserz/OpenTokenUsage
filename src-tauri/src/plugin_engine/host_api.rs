@@ -808,6 +808,7 @@ pub(crate) fn inject_host_api_with_deadline<'js>(
     // The usual Claude card only: an extra account or a WSL copy has a login of its own.
     if account.is_none() && plugin_id == "claude" {
         inject_claude_desktop(ctx, &host)?;
+        inject_claude_code(ctx, &host, deadline)?;
     }
     if account.is_none() && plugin_id == "antigravity" {
         inject_agy_cli(ctx, &host, deadline)?;
@@ -869,6 +870,24 @@ fn inject_claude_desktop<'js>(ctx: &Ctx<'js>, host: &Object<'js>) -> rquickjs::R
         })?,
     )?;
     host.set("claudeDesktop", desktop)?;
+    Ok(())
+}
+
+fn inject_claude_code<'js>(
+    ctx: &Ctx<'js>,
+    host: &Object<'js>,
+    deadline: ProbeDeadline,
+) -> rquickjs::Result<()> {
+    let claude_code = Object::new(ctx.clone())?;
+    claude_code.set(
+        "renewLogin",
+        Function::new(ctx.clone(), move || {
+            deadline
+                .clamp_duration(Duration::MAX)
+                .is_some_and(super::claude_code::renew_login)
+        })?,
+    )?;
+    host.set("claudeCode", claude_code)?;
     Ok(())
 }
 
@@ -937,15 +956,20 @@ fn classify_agy_output(exited_ok: bool, stdout: &str, stderr: &str) -> AgyCliRes
     agy_failure(&format!("{stdout}\n{stderr}"))
 }
 
-/// Whether the version `agy --version` names has `agy usage` (new in 1.5.22); `None` when it names none.
-/// Only a version known to have it is asked: an older one could take the word as a prompt and spend quota.
-fn agy_has_usage(output: &str) -> Option<bool> {
+/// The version a tool's `--version` names (`2.1.358 (Claude Code)`); `None` when it names none.
+pub(super) fn named_version(output: &str) -> Option<[u32; 3]> {
     output
         .split(|c: char| !c.is_ascii_digit() && c != '.')
         .find_map(|word| {
             let parts: Vec<u32> = word.split('.').map_while(|part| part.parse().ok()).collect();
-            (parts.len() >= 3).then(|| parts[..3] >= [1, 5, 22][..])
+            parts.get(..3)?.try_into().ok()
         })
+}
+
+/// Whether the version `agy --version` names has `agy usage` (new in 1.5.22); `None` when it names none.
+/// Only a version known to have it is asked: an older one could take the word as a prompt and spend quota.
+fn agy_has_usage(output: &str) -> Option<bool> {
+    named_version(output).map(|version| version >= [1, 5, 22])
 }
 
 /// The error can hold the path `agy` was run from, and with it the Windows user name.
@@ -1944,7 +1968,7 @@ fn timed_out_error(program: &str, timeout: Duration) -> std::io::Error {
 /// `output_with_timeout` with the caller's own stderr: kept when it is piped. A process the child
 /// left behind can hold its pipes open, so the wait for them ends at `timeout` too, or `PIPE_GRACE`
 /// after an exit just before it.
-fn captured_output_with_timeout(
+pub(super) fn captured_output_with_timeout(
     command: &mut Command,
     timeout: Duration,
 ) -> std::io::Result<std::process::Output> {
@@ -6333,6 +6357,28 @@ wait
             );
             assert!(missing.is_err(), "cursor-x must not receive cursorAuth");
         });
+    }
+
+    #[test]
+    fn claude_code_is_only_asked_for_the_login_it_keeps_itself() {
+        // Not for an extra account (the plugin renews it) nor a WSL copy (this PC's Claude Code has another login).
+        let copy = crate::plugin_engine::manifest::AccountBinding {
+            base_id: "claude".into(),
+            ..Default::default()
+        };
+        for (plugin_id, account, asked) in [("claude", None, true), ("claude-1a2b3c4d", Some(&copy), false), ("codex", None, false)] {
+            let rt = Runtime::new().expect("runtime");
+            let ctx = Context::full(&rt).expect("context");
+            ctx.with(|ctx| {
+                let app_data = std::env::temp_dir();
+                inject_host_api_with_deadline(&ctx, plugin_id, &app_data, "0.0.0", ProbeDeadline::none(), account, false)
+                    .expect("inject");
+                let has: bool = ctx
+                    .eval(r#"typeof __openusage_ctx.host.claudeCode?.renewLogin === "function""#)
+                    .expect("claudeCode");
+                assert_eq!(has, asked, "{plugin_id}");
+            });
+        }
     }
 
     #[test]
