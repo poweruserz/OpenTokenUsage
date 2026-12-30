@@ -1289,7 +1289,7 @@ export function SettingsPage({
       </TabsContent>
 
       <TabsContent value="appearance" className="min-w-0 space-y-1">
-        <SettingsSection title={t("settings.theme.title")} description={t("settings.theme.desc")}>
+        <SettingsSection title={t("settings.theme.title")} description={t("settings.theme.desc")} newFeature="christmasSnow">
           <SegmentedControl
             ariaLabel={t("settings.theme.title")}
             options={THEME_OPTIONS}
