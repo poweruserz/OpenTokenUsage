@@ -18,7 +18,7 @@ export type PluginSettings = {
 
 export type AutoUpdateInterval = 5 | 15 | 30 | 60 | "smart";
 
-/** "dark" is pure black (the former OLED theme); "christmas" is that black with pine green. */
+/** "dark" is pure black (the former OLED theme); "christmas" is that black with lights and snow. */
 export type ThemeMode = "dark" | "light" | "christmas";
 
 export type DisplayMode = "used" | "left";

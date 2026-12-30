@@ -334,7 +334,8 @@ This file holds the project facts that are easy to get wrong.
   card as a ring, models by tokens (each card's model shares × its 30-day tokens). Tokens are only as exact as the
   card's rounding. Dollars only when ccusage priced them.
 - Reset all settings (Settings → App, two-step): restores a backup holding only `plugins` and `projectBudgets`, then relaunches.
-- Themes also "christmas" (dark + `.christmas` tokens), shown to everyone through 10 January 2027 unless they pick another
+- Themes also "christmas" (dark with its own colors, plus lights and snow drawn by `.christmas` in `index.css` where no
+  text is: the title bar's edges and the panel's bottom), shown to everyone through 10 January 2027 unless they pick another
   (`isChristmasSeason`; `themeMode` keeps their own theme). Glass (`glass`, `window_style::set_window_glass`): Acrylic
   instead of Mica, `.glass` makes the layers see-through (pure black too); only when the window really got it.
   Party mode: three clicks on the logo drop confetti (`party.ts`), nothing under reduced motion.

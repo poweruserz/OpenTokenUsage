@@ -18,7 +18,7 @@ export function useSettingsTheme(themeMode: ThemeMode, setThemeMode: (mode: Them
   }, [themeMode, setThemeMode])
 
   useEffect(() => {
-    // Christmas is the dark theme with pine green (`.christmas` in index.css).
+    // Christmas is the dark theme with a string of lights and snow (`.christmas` in index.css).
     const dark = themeMode !== "light"
     const root = document.documentElement
     root.classList.toggle("dark", dark)
