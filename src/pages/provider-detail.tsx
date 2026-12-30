@@ -52,6 +52,7 @@ export function ProviderDetailPage({
         skeletonLines={plugin.meta.lines}
         lastManualRefreshAt={plugin.lastManualRefreshAt}
         lastUpdatedAt={plugin.lastUpdatedAt}
+        failing={plugin.failing}
         onRetry={onRetry}
         scopeFilter="all"
         displayMode={displayMode}

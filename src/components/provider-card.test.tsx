@@ -1191,4 +1191,20 @@ describe("groupLinesByType", () => {
     expect(screen.getByRole("button", { name: /codex/ })).toBeInTheDocument()
     expect(screen.getAllByText("Updated 3h ago").length).toBeGreaterThan(0)
   })
+
+  it("says how old the usage is when its checks bring nothing new, though none failed", () => {
+    const card = (failing: boolean) => (
+      <ProviderCard
+        name="Claude"
+        displayMode="used"
+        failing={failing}
+        lastUpdatedAt={Date.now() - 70 * 60_000}
+        lines={[{ type: "text", label: "Label", value: "Value" }]}
+      />
+    )
+    const { rerender } = render(card(true))
+    expect(screen.getByText("Updated 1h ago")).toBeInTheDocument()
+    rerender(card(false))
+    expect(screen.queryByText("Updated 1h ago")).not.toBeInTheDocument()
+  })
 })

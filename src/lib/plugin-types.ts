@@ -69,4 +69,5 @@ export type PluginDisplayState = {
   error: string | null
   lastManualRefreshAt: number | null
   lastUpdatedAt: number | null
+  failing?: boolean
 }

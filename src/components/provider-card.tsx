@@ -50,6 +50,8 @@ interface ProviderCardProps {
   skeletonLines?: ManifestLine[]
   lastManualRefreshAt?: number | null
   lastUpdatedAt?: number | null
+  /** Its checks bring no new numbers (`PluginState.failing`): the card says how old these are. */
+  failing?: boolean
   onRetry?: () => void
   scopeFilter?: "overview" | "all"
   displayMode: DisplayMode
@@ -120,6 +122,7 @@ export function ProviderCard({
   skeletonLines = [],
   lastManualRefreshAt,
   lastUpdatedAt,
+  failing = false,
   onRetry,
   scopeFilter = "all",
   displayMode,
@@ -164,8 +167,8 @@ export function ProviderCard({
   const hasStaleData = lastUpdatedAt != null || filteredLines.length > 0
   const isRefreshingWithData = loading && hasStaleData
 
-  // The error beside old data says how old it is.
-  const showsAge = Boolean(error) && lastUpdatedAt != null
+  // Old data says how old it is, beside the error when there is one.
+  const showsAge = (Boolean(error) || failing) && lastUpdatedAt != null
   const tickerIntervalMs = cooldownRemainingMs > 0 ? 1000 : 30_000
 
   const now = useNowTicker({
@@ -380,6 +383,13 @@ export function ProviderCard({
             </TooltipContent>
           </Tooltip>
           <PluginErrorAction message={error} pluginId={pluginId} />
+          </div>
+        )}
+
+        {!error && showsAge && (
+          <div className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Clock className="h-3 w-3 flex-shrink-0" />
+            {t("card.updated", { time: formatRelativeTime(Date.now() - lastUpdatedAt) })}
           </div>
         )}
 
