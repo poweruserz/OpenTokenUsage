@@ -120,7 +120,11 @@ The host hands the plugin the `user:profile` entry that lasts longest: its token
 
 ### Token Refresh
 
-Access tokens are short-lived JWTs. The login is Claude Code's: it renews it ahead of expiry while it runs, and its refresh tokens are single-use, so refreshing alongside it can sign Claude Code out (upstream #1417). The plugin therefore refreshes only once the token has expired, or on 401/403, and right before refreshing reads the stored login again: if Claude Code renewed it meanwhile, that login is used instead. When the refresh comes back `invalid_grant` (Claude Code used the refresh token first), the login Claude Code stored is used; "Session expired" shows only when there is none.
+Access tokens last 8 hours. The login in `~/.claude`, in a `CLAUDE_CONFIG_DIR` of the user's own or in a WSL home is Claude Code's, and only Claude Code renews it: ahead of expiry while it runs. The plugin reads it and never renews or writes it. Refresh tokens are single-use, so a renewal from here can sign Claude Code out (upstream #1417). Up to 0.10.4 the plugin renewed an expired login itself, asking for five fixed permissions while the file went on listing all of them; Claude Code couldn't renew that login and asked for `/login` 8 hours later (anthropics/claude-code#113803).
+
+While that login is expired, usually because Claude Code hasn't run for a while, no request goes out and the card shows the last numbers with their time (`staleSince`): Claude Code's last status-line post or the last usage answer, whichever is newer. It reads live again at the first check after Claude Code renewed it. With no numbers yet it says "Token expired. Run `claude` to log in again."; once the refresh token has ended too (`refreshTokenExpiresAt`, about 30 days after the sign-in), "Session expired. Run `claude` to log in again."
+
+An extra account's login sits in the app's own folder (`accounts/<id>`), and the plugin renews it once it has expired, or on 401/403. The user may run Claude Code on that folder too, so right before renewing it reads the stored login again and uses one renewed meanwhile, as it does when the renewal comes back `invalid_grant`; "Session expired" shows only when there is none. The request names no `scope`, so the login keeps the permissions it has, and the `scope` in the answer is stored as the login's list.
 
 ```
 POST https://platform.claude.com/v1/oauth/token
@@ -131,8 +135,7 @@ Content-Type: application/json
 {
   "grant_type": "refresh_token",
   "refresh_token": "<refresh_token>",
-  "client_id": "9d1c250a-e61b-44d9-88ed-5944d1962f5e",
-  "scope": "user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload"
+  "client_id": "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
 }
 ```
 
@@ -140,7 +143,8 @@ Content-Type: application/json
 {
   "access_token": "<new_jwt>",
   "refresh_token": "<new_refresh_token>",  // may be same as previous
-  "expires_in": 3600                       // seconds
+  "expires_in": 28800,                     // seconds
+  "scope": "user:inference user:profile …" // what the login may do now
 }
 ```
 

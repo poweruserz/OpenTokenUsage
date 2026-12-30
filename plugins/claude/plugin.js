@@ -6,11 +6,8 @@
   const PROD_REFRESH_URL = "https://platform.claude.com/v1/oauth/token"
   const PROD_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
   const NON_PROD_CLIENT_ID = "22422756-60c9-4084-8eb7-27705fd5cf9a"
-  const SCOPES =
-    "user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload"
-  // Claude Code renews this login itself, ahead of expiry while it runs, and its refresh tokens are
-  // single-use: if both refresh at once, one is rejected and Claude Code can end up signed out
-  // (upstream #1417; seen here as `invalid_grant`). So refresh only once the token has expired.
+  // An extra account's folder may be in use by a Claude Code too, which renews ahead of expiry while it
+  // runs: so refresh only once the token has expired.
   const REFRESH_BUFFER_MS = 0
   const DESKTOP_SESSION_EXPIRED = "Claude session expired. Open Claude and sign in again."
   const DESKTOP_UNREADABLE = "Couldn't read Claude's config.json. Check its file permissions or log into Claude again."
@@ -162,6 +159,14 @@
     return getClaudeHomePath(ctx) + "/" + CRED_FILE_NAME
   }
 
+  // An extra account's login sits in this app's own folder (src-tauri/src/accounts.rs): the app renews it.
+  // Any other login, WSL's too, is Claude Code's to renew. Its refresh tokens are single-use, so a renewal
+  // from here can sign Claude Code out (upstream #1417, anthropics/claude-code#113803).
+  function ownsLogin(ctx) {
+    const normalized = (path) => String(path || "").replace(/\\/g, "/").toLowerCase()
+    return normalized(getClaudeHomeOverride(ctx)).startsWith(normalized(ctx.app.appDataDir) + "/accounts/")
+  }
+
   function getOauthConfig(ctx) {
     let baseApiUrl = PROD_BASE_API_URL
     let refreshUrl = PROD_REFRESH_URL
@@ -303,7 +308,7 @@
           const oauth = parsed.claudeAiOauth
           if (oauth && oauth.accessToken) {
             ctx.host.log.info("credentials loaded from keychain (service=" + service + ")")
-            return { oauth, source: keychainResult.source, serviceName: service, fullData: parsed }
+            return { oauth, source: keychainResult.source, fullData: parsed }
           }
         }
         ctx.host.log.warn("keychain has data for " + service + " but no valid oauth")
@@ -418,7 +423,6 @@
     return {
       oauth: oauth,
       source: stored ? stored.source : null,
-      serviceName: stored ? stored.serviceName : null,
       fullData: stored ? stored.fullData : null,
       inferenceOnly: true,
     }
@@ -450,38 +454,11 @@
     }
   }
 
-  function saveCredentials(ctx, source, serviceName, fullData) {
-    // MUST use minified JSON - macOS `security -w` hex-encodes values with newlines,
-    // which Claude Code can't read back, causing it to invalidate the session.
-    const text = JSON.stringify(fullData)
-    if (source === "file") {
-      try {
-        ctx.host.fs.writeText(getClaudeCredentialsPath(ctx), text)
-      } catch (e) {
-        ctx.host.log.error("Failed to write Claude credentials file: " + String(e))
-      }
-      return
-    }
-    if (!serviceName) {
-      ctx.host.log.error("Refusing keychain write: missing service name (source=" + source + ")")
-      return
-    }
-    if (source === "keychain-current-user") {
-      try {
-        if (typeof ctx.host.keychain.writeGenericPasswordForCurrentUser === "function") {
-          ctx.host.keychain.writeGenericPasswordForCurrentUser(serviceName, text)
-        } else {
-          ctx.host.keychain.writeGenericPassword(serviceName, text)
-        }
-      } catch (e) {
-        ctx.host.log.error("Failed to write Claude credentials keychain: " + String(e))
-      }
-    } else if (source === "keychain-legacy" || source === "keychain") {
-      try {
-        ctx.host.keychain.writeGenericPassword(serviceName, text)
-      } catch (e) {
-        ctx.host.log.error("Failed to write Claude credentials keychain: " + String(e))
-      }
+  function saveCredentials(ctx, fullData) {
+    try {
+      ctx.host.fs.writeText(getClaudeCredentialsPath(ctx), JSON.stringify(fullData))
+    } catch (e) {
+      ctx.host.log.error("Failed to write Claude credentials file: " + String(e))
     }
   }
 
@@ -511,7 +488,8 @@
     if (creds.source === "desktop") return adoptDesktopLogin(ctx, creds)
     const adopted = adoptStoredLogin(ctx, creds)
     if (adopted) return adopted
-    const { oauth, source, fullData } = creds
+    if (creds.source !== "file" || !ownsLogin(ctx)) return null
+    const { oauth, fullData } = creds
     if (!oauth.refreshToken) {
       ctx.host.log.warn("refresh skipped: no refresh token")
       return null
@@ -528,7 +506,6 @@
           grant_type: "refresh_token",
           refresh_token: oauth.refreshToken,
           client_id: oauthConfig.clientId,
-          scope: SCOPES,
         }),
         timeoutMs: 15000,
       })
@@ -568,10 +545,11 @@
       if (typeof body.expires_in === "number") {
         oauth.expiresAt = Date.now() + body.expires_in * 1000
       }
+      // Claude Code asks for every permission listed here when it renews: one the login lacks fails it.
+      if (typeof body.scope === "string" && body.scope.trim()) oauth.scopes = body.scope.trim().split(/\s+/)
 
-      // Persist updated credentials back to the same source we read from.
       fullData.claudeAiOauth = oauth
-      saveCredentials(ctx, source, creds.serviceName, fullData)
+      saveCredentials(ctx, fullData)
 
       ctx.host.log.info("refresh succeeded, new token expires in " + (body.expires_in || "unknown") + "s")
       return newAccessToken
@@ -702,7 +680,7 @@
   // The answer is kept per account; without `.claude.json`'s account id, per token pair (a new pair
   // asks again). Unable to tell logins apart, it could show another login's grants: skipped then.
   // `appAccount`: the Claude app's login is in use; `.claude.json` may then name another account.
-  // `held`: a 429 is being waited out, so only the kept answer counts and no try is noted.
+  // `held`: a 429 is being waited out, or a renewed login, so only the kept answer counts and no try is noted.
   function resolveResetGrants(ctx, accessToken, fingerprint, atLimit, appAccount, held) {
     const path = resetGrantsPath(ctx)
     let account
@@ -809,8 +787,7 @@
       if (!ctx.host.fs.exists(path)) return null
       const saved = ctx.util.tryParseJson(ctx.host.fs.readText(path))
       if (!saved || typeof saved.capturedAt !== "number" || saved.capturedAt < since) return null
-      const age = nowMs - saved.capturedAt
-      if (age < -60 * 1000 || age >= LIVE_API_INTERVAL_MS) return null
+      if (nowMs - saved.capturedAt < -60 * 1000) return null
       const fiveHour = liveWindow(saved.fiveHour)
       const sevenDay = liveWindow(saved.sevenDay)
       return fiveHour || sevenDay ? { fiveHour: fiveHour, sevenDay: sevenDay, at: saved.capturedAt } : null
@@ -1357,27 +1334,42 @@
       // Claude Code's status line carries no account, and with the app's login in use it may be
       // another account's (an inference-only token's): ignored then.
       const fromApp = creds.source === "desktop"
-      const live = account && !fromApp ? loadLiveLimits(ctx, nowMs, accountSince(ctx, account, nowMs)) : null
+      const snapshot = account && !fromApp ? loadLiveLimits(ctx, nowMs, accountSince(ctx, account, nowMs)) : null
+      const live = snapshot && nowMs - snapshot.at < LIVE_API_INTERVAL_MS ? snapshot : null
       const last = account ? loadLastUsage(ctx, account) : null
       const lastAge = last ? nowMs - last.at : Infinity
       // The kept answer stands in for a read inside the gap, unless a status line posted since is
       // newer than it (going back to the answer would undo what the card showed).
       const lineAt = fromApp ? 0 : statusLineCapturedAt(ctx)
       const keep = !live && lastAge >= 0 && lastAge < MIN_READ_GAP_MS && lineAt <= last.at
-      const fromLine = () => {
+      const fromLine = (line) => {
         const base = last ? last.data : {}
-        if (nowMs - live.at < STATUS_LINE_FRESH_MS) return withLiveLimits(base, live, nowMs)
+        if (nowMs - line.at < STATUS_LINE_FRESH_MS) return withLiveLimits(base, line, nowMs)
         // Claude Code has gone quiet: the newer of its last post and the last answer, with its time.
-        staleSince = last ? Math.max(live.at, last.at) : live.at
-        return withResetsPassed(staleSince === live.at ? withLiveLimits(base, live, nowMs) : base, nowMs)
+        staleSince = last ? Math.max(line.at, last.at) : line.at
+        return withResetsPassed(staleSince === line.at ? withLiveLimits(base, line, nowMs) : base, nowMs)
       }
       if (live && last && lastAge >= 0 && lastAge < LIVE_API_INTERVAL_MS) {
         ctx.host.log.info("usage from Claude Code's status line")
-        data = fromLine()
+        data = fromLine(live)
       } else if (keep) {
         ctx.host.log.info("usage from the answer read " + Math.round(lastAge / 1000) + "s ago")
         data = withResetsPassed(last.data, nowMs)
         staleSince = last.at
+      } else if (!fromApp && !ownsLogin(ctx) && creds.oauth.expiresAt && needsRefresh(ctx, creds.oauth, nowMs)) {
+        // Claude Code renews this login when it next runs: the last numbers, with their time, until then.
+        // Unless it can't either: the sign-in itself has ended (about 30 days after it was made).
+        if (creds.oauth.refreshTokenExpiresAt <= nowMs) throw "Session expired. Run `claude` to log in again."
+        ctx.host.log.info("login expired; waiting for Claude Code to renew it")
+        held = true
+        if (snapshot) {
+          data = fromLine(snapshot)
+        } else if (last) {
+          data = withResetsPassed(last.data, nowMs)
+          staleSince = last.at
+        } else {
+          throw "Token expired. Run `claude` to log in again."
+        }
       } else {
         // Proactively refresh if token is expired or about to expire
         if (needsRefresh(ctx, creds.oauth, nowMs)) {
@@ -1436,7 +1428,7 @@
           if (live) {
             // Without an earlier answer the status line still gives the 5-hour and weekly rows.
             ctx.host.log.info("showing Claude Code's status line while rate limited")
-            data = fromLine()
+            data = fromLine(live)
           } else if (lastAge >= 0 && lastAge < QUIET_429_MS) {
             data = withResetsPassed(last.data, nowMs)
             staleSince = last.at

@@ -190,6 +190,11 @@ This file holds the project facts that are easy to get wrong.
   key isn't shown, one matching the usual login, an extra account or another WSL copy isn't either. Cards are
   saved in `wsl-accounts.json` after their first good probe; while the distro is stopped a card gets its
   cached data with `staleSince` (the UI shows that time). Logins are read and refreshed in place — never copy them.
+  Claude's is only read (next point).
+- Claude Code's login (`~/.claude`, the user's own `CLAUDE_CONFIG_DIR`, a WSL home) is Claude Code's to renew: the
+  plugin never renews or writes it (`ownsLogin`), only an extra account's in the app's `accounts` folder. Doing it
+  anyway made Claude Code ask for `/login` 8 hours later (up to 0.10.4). While it is expired the card shows the last
+  numbers with `staleSince`.
   SQLite on the share always answers "database is locked", so `sqlite::query_json` reads it through its
   `immutable=1` fallback (UNC URI `file:////wsl.localhost/...`), which doesn't see the WAL.
 
