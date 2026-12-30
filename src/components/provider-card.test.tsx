@@ -1192,19 +1192,22 @@ describe("groupLinesByType", () => {
     expect(screen.getAllByText("Updated 3h ago").length).toBeGreaterThan(0)
   })
 
-  it("says how old the usage is when its checks bring nothing new, though none failed", () => {
-    const card = (failing: boolean) => (
+  it("says when kept usage was read once it is 5 minutes old, though no check failed", () => {
+    const card = (minutes: number | null) => (
       <ProviderCard
         name="Claude"
         displayMode="used"
-        failing={failing}
-        lastUpdatedAt={Date.now() - 70 * 60_000}
+        staleSince={minutes === null ? undefined : Date.now() - minutes * 60_000}
+        lastUpdatedAt={Date.now() - (minutes ?? 8) * 60_000}
         lines={[{ type: "text", label: "Label", value: "Value" }]}
       />
     )
-    const { rerender } = render(card(true))
-    expect(screen.getByText("Updated 1h ago")).toBeInTheDocument()
-    rerender(card(false))
-    expect(screen.queryByText("Updated 1h ago")).not.toBeInTheDocument()
+    const { rerender } = render(card(8))
+    expect(screen.getByText("Updated 8m ago")).toBeInTheDocument()
+    rerender(card(2))
+    expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument()
+    // A fresh answer of the same age is only waiting for its next check.
+    rerender(card(null))
+    expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument()
   })
 })
