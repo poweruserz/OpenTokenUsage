@@ -33,6 +33,9 @@ import { formatResetAbsoluteLabel, formatResetRelativeLabel, formatResetTooltipT
 import { getLocale, t, tLabel } from "@/lib/i18n"
 import { isActionNeededError, matchPluginError, translatePluginError } from "@/lib/plugin-errors"
 
+/** Kept usage younger than this (a restart soon after a read) passes for current. */
+const SAY_AGE_AFTER_MS = 5 * 60_000
+
 // A provider's rate limit is a wait, not a fault: over the last good bars it reads as a quiet note.
 const isRateLimitWait = (error: string) => /^rateLimited/.test(matchPluginError(error)?.key ?? "")
 
@@ -50,6 +53,8 @@ interface ProviderCardProps {
   skeletonLines?: ManifestLine[]
   lastManualRefreshAt?: number | null
   lastUpdatedAt?: number | null
+  /** When kept usage was read (`PluginOutput.staleSince`): past `SAY_AGE_AFTER_MS` the card says so. */
+  staleSince?: number
   onRetry?: () => void
   scopeFilter?: "overview" | "all"
   displayMode: DisplayMode
@@ -120,6 +125,7 @@ export function ProviderCard({
   skeletonLines = [],
   lastManualRefreshAt,
   lastUpdatedAt,
+  staleSince,
   onRetry,
   scopeFilter = "all",
   displayMode,
@@ -169,9 +175,9 @@ export function ProviderCard({
   const tickerIntervalMs = cooldownRemainingMs > 0 ? 1000 : 30_000
 
   const now = useNowTicker({
-    enabled: cooldownRemainingMs > 0 || hasResetCountdown || showsAge,
+    enabled: cooldownRemainingMs > 0 || hasResetCountdown || showsAge || staleSince != null,
     intervalMs: tickerIntervalMs,
-    stopAfterMs: cooldownRemainingMs > 0 && !hasResetCountdown && !showsAge ? cooldownRemainingMs : null,
+    stopAfterMs: cooldownRemainingMs > 0 && !hasResetCountdown && !showsAge && staleSince == null ? cooldownRemainingMs : null,
   })
 
   const inCooldown = lastManualRefreshAt
@@ -380,6 +386,13 @@ export function ProviderCard({
             </TooltipContent>
           </Tooltip>
           <PluginErrorAction message={error} pluginId={pluginId} />
+          </div>
+        )}
+
+        {!error && staleSince != null && Date.now() - staleSince >= SAY_AGE_AFTER_MS && (
+          <div className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Clock className="h-3 w-3 flex-shrink-0" />
+            {t("card.updated", { time: formatRelativeTime(Date.now() - staleSince) })}
           </div>
         )}
 

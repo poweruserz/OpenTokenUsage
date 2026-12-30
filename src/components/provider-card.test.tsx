@@ -1191,4 +1191,23 @@ describe("groupLinesByType", () => {
     expect(screen.getByRole("button", { name: /codex/ })).toBeInTheDocument()
     expect(screen.getAllByText("Updated 3h ago").length).toBeGreaterThan(0)
   })
+
+  it("says when kept usage was read once it is 5 minutes old, though no check failed", () => {
+    const card = (minutes: number | null) => (
+      <ProviderCard
+        name="Claude"
+        displayMode="used"
+        staleSince={minutes === null ? undefined : Date.now() - minutes * 60_000}
+        lastUpdatedAt={Date.now() - (minutes ?? 8) * 60_000}
+        lines={[{ type: "text", label: "Label", value: "Value" }]}
+      />
+    )
+    const { rerender } = render(card(8))
+    expect(screen.getByText("Updated 8m ago")).toBeInTheDocument()
+    rerender(card(2))
+    expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument()
+    // A fresh answer of the same age is only waiting for its next check.
+    rerender(card(null))
+    expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument()
+  })
 })

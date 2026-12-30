@@ -34,11 +34,12 @@ This file holds the project facts that are easy to get wrong.
   once per 10 min whatever asks (restart, panel, manual refresh), returning the kept answer with
   `staleSince` in between. A 429 waits Retry-After but at least 5/10/20/30 min per 429 in a row (reset by a 2xx).
 - Claude Code status-line bridge (`claude_statusline.rs`, Settings → Claude Code status line): writes a fixed
-  `curl.exe` command into Claude's `settings.json` (never over the user's own `statusLine`; the other top-level
+  `curl.exe` command into Claude's `settings.json` (a `statusLine` of the user's own runs on inside it in Git Bash and
+  comes back when it's switched off; without Git Bash it stays off; the other top-level
   entries keep their order and text) that posts Claude Code's statusLine JSON to `POST /v1/claude/statusline`.
   Only `rate_limits.five_hour/seven_day` are kept (`plugins_data/claude/statusline.json`). The plugin lays a
-  snapshot under 5 min old over `last-usage.json` and then reads the API only every 30 min; a 429 shows the
-  snapshot instead of the error. The command lives in Rust: the webview can only switch it on or off.
+  snapshot under 30 min old over `last-usage.json` (past 5 min with `staleSince`) and then reads the API only
+  every 30 min; a 429 shows the snapshot, or an answer under 90 min old, instead of the error. The command lives in Rust: the webview can only switch it on or off.
   Each post's `context_window.used_percentage` is kept in memory per `session_id` for the live sessions list.
 - Live sessions (`claude_sessions.rs` `live_sessions`, `claude-sessions.tsx`): Claude cards list `<config dir>/sessions/*.json`
   whose pid still runs with the file's `procStart` (FILETIME as a decimal string; guards against a reused pid), polled every 5 s while

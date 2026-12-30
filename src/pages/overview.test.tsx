@@ -27,6 +27,22 @@ describe("OverviewPage", () => {
     expect(screen.getByText("Alpha")).toBeInTheDocument()
   })
 
+  it("says when a provider's kept usage was read", () => {
+    const at = Date.now() - 8 * 60_000
+    const plugins = [
+      {
+        meta: { id: "claude", name: "Claude", iconUrl: "icon", lines: [] },
+        data: { providerId: "claude", displayName: "Claude", lines: [], iconUrl: "icon", staleSince: at },
+        loading: false,
+        error: null,
+        lastManualRefreshAt: null,
+        lastUpdatedAt: at,
+      },
+    ]
+    render(<OverviewPage plugins={plugins} displayMode="used" resetTimerDisplayMode="relative" />)
+    expect(screen.getByText("Updated 8m ago")).toBeInTheDocument()
+  })
+
   it("only shows overview-scoped lines", () => {
     const plugins = [
       {
