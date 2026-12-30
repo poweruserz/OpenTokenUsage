@@ -8,7 +8,6 @@ import { useAppUiStore } from "@/stores/app-ui-store"
  * once a release ships two versions after its `since` (new-features.test.ts fails until then).
  */
 export const NEW_FEATURES = {
-  christmasTheme: { since: "0.10.2", category: "appearance" },
   stripBars: { since: "0.10.3", category: "taskbar" },
 } as const satisfies Record<string, { since: string; category: string }>
 

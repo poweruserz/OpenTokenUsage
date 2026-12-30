@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.10.4
+
+The Claude card runs into Anthropic's rate limit less often.
+
+### Bug Fixes
+- **Claude Code's status line, beside your own**: Claude Code can hand its usage to the app, so the card asks Anthropic far less. This was off for anyone with a status line of their own; now yours keeps running, and comes back as it was when you switch this off. It needs Git for Windows (Settings → Usage → Claude Code status line)
+- With that on, the last numbers from Claude Code count for 30 minutes after you stop using it, and the card says how old they are
+- A short rate limit no longer puts "Rate limited by Anthropic" on the card: it shows the last numbers and when they were read. The message comes back once they are 90 minutes old
+
 ## v0.10.3
 
 Bars on the taskbar strip, and an update notification you can answer.
