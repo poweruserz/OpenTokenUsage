@@ -5,8 +5,9 @@ import type { PluginOutput } from "@/lib/plugin-types"
 export const STALE_AFTER_MS = 30 * 60_000
 /**
  * An answer older than this when it arrives is a stopped WSL card's last one, or Claude's while a rate limit is
- * waited out, and fades after `STALE_AFTER_MS`. A working plugin that reads its endpoint seldom keeps one for
- * 10 minutes (`MIN_READ_GAP_MS` in Claude's and Muse's plugin.js); Claude's quiet status line stops at 30.
+ * waited out or its login waits for Claude Code to renew it, and fades after `STALE_AFTER_MS`. A working plugin
+ * that reads its endpoint seldom keeps one for 10 minutes (`MIN_READ_GAP_MS` in Claude's and Muse's plugin.js);
+ * Claude's quiet status line stops at 30.
  */
 export const KEPT_ANSWER_MAX_MS = 15 * 60_000
 /** A limit that has reset waits this long for the next check before its old value counts as stale. */
