@@ -1,14 +1,15 @@
 //! Has Claude Code renew its own login. The access token lasts 8 hours and only Claude Code renews it (`ownsLogin` in
 //! `plugins/claude/plugin.js`), so whoever uses Claude in the browser or on the phone would see old numbers until they
-//! next ran it. `claude auth status` renews an expired login under Claude Code's own lock, saves it and leaves: no
-//! turn, no hook, no usage spent.
+//! next ran it. `claude auth status` is asked to renew an expired login under Claude Code's own lock: no turn, no hook,
+//! no usage spent. A zero exit is not enough: the stored login counts as renewed only when its `expiresAt` is still
+//! ahead.
 
 use super::host_api::{captured_output_with_timeout, named_version, resolve_env_value, silent_command};
 use std::ffi::OsStr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Older ones could leave before the renewed login was saved, which signs the user out (fixed in 2.1.317).
 const SAVES_BEFORE_LEAVING: [u32; 3] = [2, 1, 317];
@@ -28,7 +29,9 @@ const OTHER_LOGINS: [&str; 3] = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKE
 
 static LAST_TRY: Mutex<Option<Instant>> = Mutex::new(None);
 
-/// Whether Claude Code was asked and left without an error. What it did shows in its login file.
+/// Whether Claude Code left a login whose access token is still current. A zero exit from
+/// `claude auth status` does not count: that command can report a stored login and leave an
+/// expired access token in place.
 pub(crate) fn renew_login(time_left: Duration) -> bool {
     if time_left < TIME_NEEDED || !due(*LAST_TRY.lock().unwrap_or_else(|e| e.into_inner()), Instant::now()) {
         return false;
@@ -46,12 +49,61 @@ pub(crate) fn renew_login(time_left: Duration) -> bool {
     *LAST_TRY.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
     let mut status = auth_status(&program, resolve_env_value("CLAUDE_CONFIG_DIR"));
     match run_to_its_end(&mut status, RENEW_TIMEOUT) {
-        Ok(renewed) => renewed,
+        Ok(true) if stored_login_is_current() => true,
+        Ok(true) => {
+            log::warn!("[plugin:claude] claude auth status left the login expired");
+            false
+        }
+        Ok(false) => false,
         Err(err) => {
             log::warn!("[plugin:claude] claude auth status failed: {}", err.kind());
             false
         }
     }
+}
+
+fn credentials_path() -> Option<PathBuf> {
+    if let Some(dir) = resolve_env_value("CLAUDE_CONFIG_DIR") {
+        return Some(PathBuf::from(dir).join(".credentials.json"));
+    }
+    dirs::home_dir().map(|home| home.join(".claude").join(".credentials.json"))
+}
+
+fn now_ms() -> Option<i64> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|elapsed| i64::try_from(elapsed.as_millis()).ok())
+}
+
+/// The stored access token is still usable. The token itself is not logged.
+fn login_is_current(text: &str, now_ms: i64) -> bool {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return false;
+    };
+    let Some(expires) = value
+        .get("claudeAiOauth")
+        .and_then(|oauth| oauth.get("expiresAt"))
+        .and_then(|expires| {
+            expires
+                .as_i64()
+                .or_else(|| expires.as_u64().and_then(|n| i64::try_from(n).ok()))
+        })
+    else {
+        return false;
+    };
+    expires > now_ms
+}
+
+fn stored_login_is_current() -> bool {
+    let Some(path) = credentials_path() else {
+        return false;
+    };
+    login_file_is_current(&path, now_ms().unwrap_or(i64::MAX))
+}
+
+fn login_file_is_current(path: &Path, now_ms: i64) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|text| login_is_current(&text, now_ms))
 }
 
 fn due(last_try: Option<Instant>, now: Instant) -> bool {
@@ -164,6 +216,24 @@ mod tests {
         for bad in ["2.1.316 (Claude Code)", "1.9.400", "", "claude"] {
             assert!(!saves_before_leaving(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_login_counts_as_renewed_only_while_its_access_token_is_current() {
+        let now = 1_800_000_000_000;
+        let current = r#"{"claudeAiOauth":{"expiresAt":1800000000001}}"#;
+        let expired = r#"{"claudeAiOauth":{"expiresAt":1800000000000}}"#;
+        assert!(login_is_current(current, now));
+        assert!(!login_is_current(expired, now));
+        assert!(!login_is_current("{}", now));
+        assert!(!login_is_current("not json", now));
+
+        let folder = Folder::new();
+        let path = folder.0.join(".credentials.json");
+        std::fs::write(&path, expired).expect("expired login");
+        assert!(!login_file_is_current(&path, now));
+        std::fs::write(&path, current).expect("current login");
+        assert!(login_file_is_current(&path, now));
     }
 
     #[test]

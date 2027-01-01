@@ -372,6 +372,26 @@
     return fresh.oauth.accessToken
   }
 
+  // Claude Code's account, from `.claude.json` or the login file. Null when neither names one.
+  function cliAccountId(ctx, creds) {
+    const fromJson = accountIdOf(readClaudeJson(ctx))
+    if (fromJson) return fromJson
+    const fromCreds = creds && creds.oauth && creds.oauth.accountUuid
+    return typeof fromCreds === "string" && fromCreds.trim() ? fromCreds.trim() : null
+  }
+
+  // The Claude app's login, only when it is the same account as the expired Claude Code login.
+  // A different account, an expired app login, or an unreadable one leaves the stale card alone.
+  function desktopLoginForExpiredCli(ctx, creds, nowMs) {
+    if (!ctx.host.claudeDesktop) return null
+    const desktop = loadDesktopFallback(ctx)
+    if (!desktop || desktop.problem || !desktop.oauth || !desktop.oauth.accessToken) return null
+    if (needsRefresh(ctx, desktop.oauth, nowMs)) return null
+    const cli = cliAccountId(ctx, creds)
+    if (!cli || !desktop.account || cli !== desktop.account) return null
+    return desktop
+  }
+
   function loadDesktopFallback(ctx) {
     // The app's login is for Anthropic's own API: never sent to a custom, staging or local OAuth base.
     if (getOauthConfig(ctx).baseApiUrl !== PROD_BASE_API_URL) return null
@@ -490,7 +510,11 @@
     const oauth = creds.oauth
     if (creds.source === "desktop" || ownsLogin(ctx) || !oauth.expiresAt || !needsRefresh(ctx, oauth, nowMs)) return false
     // It can't either once the sign-in itself has ended, about 30 days after it was made.
-    if (oauth.refreshTokenExpiresAt <= nowMs) throw "Session expired. Run `claude` to log in again."
+    // The Claude app's login can still read usage then, when it is the same account.
+    if (oauth.refreshTokenExpiresAt <= nowMs) {
+      if (desktopLoginForExpiredCli(ctx, creds, nowMs)) return true
+      throw "Session expired. Run `claude` to log in again."
+    }
     // The host asks it only while Anthropic's own server answers quickly, which says nothing about a custom one.
     const claudeCode = getOauthConfig(ctx).baseApiUrl === PROD_BASE_API_URL && ctx.host.claudeCode
     return !(claudeCode && claudeCode.renewLogin() && adoptStoredLogin(ctx, creds))
@@ -1342,10 +1366,10 @@
     let staleSince = null
     let held = false
     if (canFetchLiveUsage) {
-      const account = usageAccount(ctx, creds)
+      let account = usageAccount(ctx, creds)
       // Claude Code's status line carries no account, and with the app's login in use it may be
       // another account's (an inference-only token's): ignored then.
-      const fromApp = creds.source === "desktop"
+      let fromApp = creds.source === "desktop"
       const snapshot = account && !fromApp ? loadLiveLimits(ctx, nowMs, accountSince(ctx, account, nowMs)) : null
       const live = snapshot && nowMs - snapshot.at < LIVE_API_INTERVAL_MS ? snapshot : null
       const last = account ? loadLastUsage(ctx, account) : null
@@ -1369,18 +1393,30 @@
         data = withResetsPassed(last.data, nowMs)
         staleSince = last.at
       } else if (waitsForClaudeCode(ctx, creds, nowMs)) {
-        // The last numbers, with their time, until then.
-        ctx.host.log.info("login expired; waiting for Claude Code to renew it")
-        held = true
-        if (snapshot) {
-          data = fromLine(snapshot)
-        } else if (last) {
-          data = withResetsPassed(last.data, nowMs)
-          staleSince = last.at
+        // Claude Code did not leave a current login. The Claude app renews its own while it runs,
+        // so the usual card can read usage with that login when it is the same account.
+        const desktop = desktopLoginForExpiredCli(ctx, creds, nowMs)
+        if (desktop) {
+          ctx.host.log.info("Claude Code login expired; using the Claude app's sign-in")
+          Object.assign(creds, desktop)
+          fromApp = true
+          account = usageAccount(ctx, creds)
+          accessToken = creds.oauth.accessToken
         } else {
-          throw "Token expired. Run `claude` to log in again."
+          // The last numbers, with their time, until then.
+          ctx.host.log.info("login expired; waiting for Claude Code to renew it")
+          held = true
+          if (snapshot) {
+            data = fromLine(snapshot)
+          } else if (last) {
+            data = withResetsPassed(last.data, nowMs)
+            staleSince = last.at
+          } else {
+            throw "Token expired. Run `claude` to log in again."
+          }
         }
-      } else {
+      }
+      if (!data && !held) {
         accessToken = creds.oauth.accessToken // Claude Code may just have renewed it
         // Proactively refresh if token is expired or about to expire
         if (needsRefresh(ctx, creds.oauth, nowMs)) {

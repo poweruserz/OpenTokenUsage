@@ -3028,7 +3028,56 @@ describe("claude plugin", () => {
       expect(refreshCalls(ctx)).toHaveLength(0)
     })
 
-    it("Claude Code's own login wins, and the app is not read then", async () => {
+    it("reads usage with the app's login when Claude Code's expired login was not renewed", async () => {
+      const ctx = makeCtx()
+      ctx.host.fs.writeText(
+        "~/.claude/.credentials.json",
+        JSON.stringify({
+          claudeAiOauth: {
+            accessToken: "cli-old",
+            refreshToken: "r1",
+            expiresAt: Date.now() - 1000,
+            scopes: ["user:profile"],
+            accountUuid: "acc-1",
+          },
+        })
+      )
+      ctx.host.fs.writeText("~/.claude.json", JSON.stringify({ oauthAccount: { accountUuid: "acc-1" } }))
+      const readLogin = withApp(ctx, appLogin())
+      ctx.host.claudeCode = { renewLogin: vi.fn(() => true) }
+      ctx.host.http.request.mockReturnValue(
+        okUsageResponse({ five_hour: { utilization: 12, resets_at: "2099-01-01T00:00:00.000Z" } })
+      )
+      const result = (await loadPlugin()).probe(ctx)
+      expect(result.lines.find((line) => line.label === "Session")?.used).toBe(12)
+      expect(result.staleSince).toBeUndefined()
+      expect(usageAuth(ctx)).toEqual(["Bearer app-token"])
+      expect(refreshCalls(ctx)).toHaveLength(0)
+      expect(readLogin).toHaveBeenCalled()
+      expect(ctx.host.claudeCode.renewLogin).toHaveBeenCalledTimes(1)
+    })
+
+    it("does not use the app's login for a different account", async () => {
+      const ctx = makeCtx()
+      ctx.host.fs.writeText(
+        "~/.claude/.credentials.json",
+        JSON.stringify({
+          claudeAiOauth: {
+            accessToken: "cli-old",
+            refreshToken: "r1",
+            expiresAt: Date.now() - 1000,
+            scopes: ["user:profile"],
+          },
+        })
+      )
+      ctx.host.fs.writeText("~/.claude.json", JSON.stringify({ oauthAccount: { accountUuid: "acc-1" } }))
+      withApp(ctx, appLogin({ account: "acc-2" }))
+      const plugin = await loadPlugin()
+      expect(() => plugin.probe(ctx)).toThrow("Token expired. Run `claude` to log in again.")
+      expect(ctx.host.http.request).not.toHaveBeenCalled()
+    })
+
+  it("Claude Code's own login wins, and the app is not read then", async () => {
       const ctx = makeCtx()
       const readLogin = withApp(ctx, appLogin())
       ctx.host.fs.writeText(
