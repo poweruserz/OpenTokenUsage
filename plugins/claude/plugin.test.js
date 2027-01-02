@@ -3087,6 +3087,37 @@ describe("claude plugin", () => {
       expect(result.staleSince).toBe(at)
     })
 
+    it("reuses cached usage within the read gap when CLI account comes only from creds.oauth.accountUuid", async () => {
+      const ctx = makeCtx()
+      ctx.host.fs.writeText(
+        "~/.claude/.credentials.json",
+        JSON.stringify({
+          claudeAiOauth: {
+            accessToken: "cli-old",
+            refreshToken: "r1",
+            expiresAt: Date.now() - 1000,
+            scopes: ["user:profile"],
+            accountUuid: "acc-1",
+          },
+        })
+      )
+      withApp(ctx, appLogin())
+      ctx.host.claudeCode = { renewLogin: vi.fn(() => false) }
+      ctx.host.http.request.mockReturnValue(
+        okUsageResponse({ five_hour: { utilization: 21, resets_at: "2099-01-01T00:00:00.000Z" } })
+      )
+      const plugin = await loadPlugin()
+      const first = plugin.probe(ctx)
+      expect(first.lines.find((line) => line.label === "Session")?.used).toBe(21)
+      const callsAfterFirst = ctx.host.http.request.mock.calls.length
+
+      // Second probe inside the 10-minute gap must read the cached answer keyed by acc-1 without a network call.
+      const second = plugin.probe(ctx)
+      expect(second.lines.find((line) => line.label === "Session")?.used).toBe(21)
+      expect(second.staleSince).toEqual(expect.any(Number))
+      expect(ctx.host.http.request.mock.calls.length).toBe(callsAfterFirst)
+    })
+
     it("does not use the app's login for a different account", async () => {
       const ctx = makeCtx()
       ctx.host.fs.writeText(

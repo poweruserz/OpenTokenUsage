@@ -717,13 +717,13 @@
   // asks again). Unable to tell logins apart, it could show another login's grants: skipped then.
   // `appAccount`: the Claude app's login is in use; `.claude.json` may then name another account.
   // `held`: a 429 is being waited out, or a renewed login, so only the kept answer counts and no try is noted.
-  function resolveResetGrants(ctx, accessToken, fingerprint, atLimit, appAccount, held) {
+  function resolveResetGrants(ctx, accessToken, fingerprint, atLimit, appAccount, held, credsAccount) {
     const path = resetGrantsPath(ctx)
     let account
     let claudeJson
     try {
       claudeJson = appAccount ? null : readClaudeJson(ctx)
-      account = appAccount || accountIdOf(claudeJson) || (fingerprint ? "login:" + fingerprint : null)
+      account = appAccount || accountIdOf(claudeJson) || credsAccount || (fingerprint ? "login:" + fingerprint : null)
     } catch (e) {
       ctx.host.log.warn("reset grants skipped: account lookup failed: " + String(e))
       return null
@@ -833,11 +833,11 @@
     }
   }
 
-  // The last usage answer is kept per account (per token pair without `.claude.json`'s id), so a
+  // The last usage answer is kept per account (per token pair without an account id), so a
   // status line is never laid over another login's model limits.
   function usageAccount(ctx, creds) {
     try {
-      const key = creds.source === "desktop" ? creds.account : accountIdOf(readClaudeJson(ctx))
+      const key = creds.source === "desktop" ? creds.account : cliAccountId(ctx, creds)
       if (key) return key
     } catch (e) {
       ctx.host.log.warn("usage cache: account lookup failed: " + String(e))
@@ -1581,7 +1581,23 @@
       const atLimit =
         Object.values(data).some((w) => w && typeof w.utilization === "number" && w.utilization >= 100) ||
         (Array.isArray(data.limits) && data.limits.some((l) => l && (parseNumber(l.percent) ?? 0) >= 100))
-      pushResetGrantsLine(lines, ctx, resolveResetGrants(ctx, creds.oauth.accessToken, fingerprint, atLimit, creds.source === "desktop" ? creds.account : null, held))
+      const credsAccount =
+        typeof creds.oauth.accountUuid === "string" && creds.oauth.accountUuid.trim()
+          ? creds.oauth.accountUuid.trim()
+          : null
+      pushResetGrantsLine(
+        lines,
+        ctx,
+        resolveResetGrants(
+          ctx,
+          creds.oauth.accessToken,
+          fingerprint,
+          atLimit,
+          creds.source === "desktop" ? creds.account : null,
+          held,
+          credsAccount
+        )
+      )
     }
 
     const usageResult = queryTokenUsage(ctx, homePath)
