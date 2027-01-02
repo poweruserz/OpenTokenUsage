@@ -1370,6 +1370,7 @@
       // Claude Code's status line carries no account, and with the app's login in use it may be
       // another account's (an inference-only token's): ignored then.
       let fromApp = creds.source === "desktop"
+      let fallbackFromCli = false
       const snapshot = account && !fromApp ? loadLiveLimits(ctx, nowMs, accountSince(ctx, account, nowMs)) : null
       const live = snapshot && nowMs - snapshot.at < LIVE_API_INTERVAL_MS ? snapshot : null
       const last = account ? loadLastUsage(ctx, account) : null
@@ -1384,6 +1385,19 @@
         // Claude Code has gone quiet: the newer of its last post and the last answer, with its time.
         staleSince = last ? Math.max(line.at, last.at) : line.at
         return withResetsPassed(staleSince === line.at ? withLiveLimits(base, line, nowMs) : base, nowMs)
+      }
+      const holdExpiredCli = () => {
+        // The last numbers, with their time, until Claude Code renews its login.
+        ctx.host.log.info("login expired; waiting for Claude Code to renew it")
+        held = true
+        if (snapshot) {
+          data = fromLine(snapshot)
+        } else if (last) {
+          data = withResetsPassed(last.data, nowMs)
+          staleSince = last.at
+        } else {
+          throw "Token expired. Run `claude` to log in again."
+        }
       }
       if (live && last && lastAge >= 0 && lastAge < LIVE_API_INTERVAL_MS) {
         ctx.host.log.info("usage from Claude Code's status line")
@@ -1400,20 +1414,11 @@
           ctx.host.log.info("Claude Code login expired; using the Claude app's sign-in")
           Object.assign(creds, desktop)
           fromApp = true
+          fallbackFromCli = true
           account = usageAccount(ctx, creds)
           accessToken = creds.oauth.accessToken
         } else {
-          // The last numbers, with their time, until then.
-          ctx.host.log.info("login expired; waiting for Claude Code to renew it")
-          held = true
-          if (snapshot) {
-            data = fromLine(snapshot)
-          } else if (last) {
-            data = withResetsPassed(last.data, nowMs)
-            staleSince = last.at
-          } else {
-            throw "Token expired. Run `claude` to log in again."
-          }
+          holdExpiredCli()
         }
       }
       if (!data && !held) {
@@ -1461,11 +1466,14 @@
 
         if (ctx.util.isAuthStatus(resp.status)) {
           ctx.host.log.error("usage returned auth error after all retries: status=" + resp.status)
-          if (fromApp) return appLoginLost(ctx)
-          throw "Token expired. Run `claude` to log in again."
-        }
-
-        if (resp.status === 429) {
+          if (fallbackFromCli) {
+            holdExpiredCli()
+          } else if (fromApp) {
+            return appLoginLost(ctx)
+          } else {
+            throw "Token expired. Run `claude` to log in again."
+          }
+        } else if (resp.status === 429) {
           // The host holds further requests to this URL until Retry-After passes (synthetic 429, no
           // network). With nothing recent to show, throw: the app keeps the last good bars under
           // this message.
